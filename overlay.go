@@ -28,6 +28,10 @@ var (
 // writeSound кладёт звук в папку данных: afplay играет только файлы.
 func writeSound(dir, name string, data []byte) (string, error) {
 	path := filepath.Join(dir, name)
+	// При первом запуске папки ещё нет.
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return path, err
+	}
 	return path, os.WriteFile(path, data, 0o600)
 }
 
