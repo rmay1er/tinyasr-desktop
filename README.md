@@ -30,9 +30,9 @@ Speech recognition runs on your computer. Audio stays local and no account is ne
 
 - **Push-to-talk** from any app. Use Super+Alt+Space on Linux or right ⌘ on macOS by default.
 - **Three modes:** insert after release · live preview while you speak · type word by word.
-- **Speech languages** include English, Russian and Ukrainian out of the box. Install additional languages and regional variants on demand.
+- **Speech languages** include English, Russian and Ukrainian out of the box. Install additional languages and regional variants on demand. Every download is checked, so a damaged or altered file is never installed.
 - **CLI** to transcribe audio files, handy for AI agents.
-- **Silent updates** from GitHub releases. You can turn them off in the menu of the app icon.
+- **Silent updates** from GitHub releases. Prefer to decide yourself? Right-click the app icon to turn them off or check for a new version.
 
 The interface follows the system language: Russian or English.
 
@@ -77,7 +77,7 @@ The app is not notarized by Apple, so macOS blocks files downloaded with a brows
 
 4. Open the app and allow **Microphone** and **Accessibility** (used to watch the record key and to paste).
 
-The app lives in the menu bar. Click its icon to choose the mode, language and keys.
+The app lives in the menu bar. Click its icon to choose the mode, language and keys. Right-click it to turn automatic updates on or off, check for a new version or quit.
 
 <sub>Uninstall (settings are kept): <code>curl -fsSL https://github.com/rmay1er/tinyasr-desktop/releases/latest/download/install.sh &#124; sh -s -- --uninstall</code></sub>
 
