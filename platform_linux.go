@@ -114,13 +114,21 @@ func (a *app) allow() {
 // setupTray: GNOME по щелчку открывает только меню, KDE и другие — панель.
 func (a *app) setupTray() {
 	a.tray.OnClick(a.togglePanel)
-	a.tray.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
+	a.tray.SetMenu(mygo.NewMenu(append([]*mygo.MenuItem{
 		{Label: i18n.T("Настройки", "Settings"), Click: func(*mygo.MenuItem, *mygo.Window) { mygo.RunOnMain(a.showPanel) }},
 		{Type: mygo.MenuItemSeparator},
-		{Label: i18n.T("Выход", "Quit"), Click: func(*mygo.MenuItem, *mygo.Window) { mygo.App.Quit() }},
-	}))
+	}, a.menuItems()...)))
 	if err := a.serveShell(); err != nil {
 		log.Print("связь с GNOME Shell: ", err)
+	}
+}
+
+func (a *app) autoUpdatesItem(name string) *mygo.MenuItem {
+	return &mygo.MenuItem{
+		Label:   name,
+		Type:    mygo.MenuItemCheckbox,
+		Checked: a.autoUpdates.Load(),
+		Click:   func(it *mygo.MenuItem, _ *mygo.Window) { a.setAutoUpdates(it.Checked) },
 	}
 }
 

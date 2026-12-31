@@ -62,7 +62,29 @@ func (a *app) allow() {
 	}
 }
 
-func (a *app) setupTray() { a.tray.OnClick(a.togglePanel) }
+// setupTray: обычный щелчок открывает панель, правый — меню.
+func (a *app) setupTray() {
+	a.tray.OnClick(a.togglePanel)
+	a.tray.OnRightClick(func() {
+		if a.panel.win != nil {
+			a.panel.win.Close()
+		}
+		// Меню только на этот показ: с постоянным щелчок не открывал бы панель.
+		a.tray.SetMenu(mygo.NewMenu(a.menuItems()))
+		defer a.tray.SetMenu(nil)
+		a.tray.PopUpMenu()
+	})
+}
+
+// autoUpdatesItem пишет состояние справа словом: снятую галочку не видно.
+func (a *app) autoUpdatesItem(name string) *mygo.MenuItem {
+	on := a.autoUpdates.Load()
+	state := i18n.T("Выкл.", "Off")
+	if on {
+		state = i18n.T("Вкл.", "On")
+	}
+	return &mygo.MenuItem{Label: name, Badge: state, Click: func(*mygo.MenuItem, *mygo.Window) { a.setAutoUpdates(!on) }}
+}
 
 // insert вставляет распознанный текст в активное поле.
 func (a *app) insert(text string, _ time.Time) error { return paste.Text(text) }

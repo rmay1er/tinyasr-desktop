@@ -27,7 +27,7 @@ type Config struct {
 	Mode string   `json:"mode"`
 	// Paste — чем вставлять текст в Linux: пусто (само), ctrl-v или ctrl-shift-v.
 	Paste string `json:"paste,omitempty"`
-	// NoUpdates — не проверять обновления самим, только по кнопке.
+	// NoUpdates — не проверять обновления самим, только из меню.
 	NoUpdates bool   `json:"noUpdates,omitempty"`
 	Key       uint16 `json:"key,omitempty"` // старый формат: одна клавиша
 }

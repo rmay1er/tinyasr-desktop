@@ -12,7 +12,7 @@ import (
 	"tinyasr-desktop/internal/i18n"
 )
 
-// Проверка идёт по расписанию и по кнопке: две установки разом недопустимы.
+// Проверка идёт по расписанию и из меню: две установки разом недопустимы.
 var (
 	updateMu  sync.Mutex
 	installed string // версия, которая скачана и ждёт перезапуска
@@ -54,7 +54,7 @@ func autoUpdate(enabled *atomic.Bool, ready func(version string)) {
 	}
 }
 
-// checkNow — проверка по кнопке: ход и ответ видны на месте версии.
+// checkNow — проверка из меню значка: ход и ответ видны на месте версии.
 func (p *panel) checkNow() {
 	if p.checking {
 		return

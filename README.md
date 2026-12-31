@@ -32,7 +32,7 @@ Speech recognition runs on your computer. Audio stays local and no account is ne
 - **Three modes:** insert after release · live preview while you speak · type word by word.
 - **Speech languages** include English, Russian and Ukrainian out of the box. Install additional languages and regional variants on demand.
 - **CLI** to transcribe audio files, handy for AI agents.
-- **Silent updates** from GitHub releases. You can turn them off in the panel.
+- **Silent updates** from GitHub releases. You can turn them off in the menu of the app icon.
 
 The interface follows the system language: Russian or English.
 
@@ -101,7 +101,7 @@ An existing `tinyasr` of another program is never overwritten.
 
 ## Privacy
 
-Recognition is fully local. Installing a language downloads a model from [Telegram’s TinyASR repository on Hugging Face](https://huggingface.co/TelegramMessenger/TinyASR/tree/main/models). Builds with automatic updates enabled contact GitHub at launch and every 6 hours. A new version applies on the next launch. Turn off **Automatic updates** in the panel to stop these checks.
+Recognition is fully local. Installing a language downloads a model from [Telegram’s TinyASR repository on Hugging Face](https://huggingface.co/TelegramMessenger/TinyASR/tree/main/models). Builds with automatic updates enabled contact GitHub at launch and every 6 hours. A new version applies on the next launch. To stop these checks, right-click the app icon and turn **Automatic updates** off.
 
 Settings and downloaded packs are stored under `$XDG_CONFIG_HOME/tinyasr-desktop/` (usually `~/.config/tinyasr-desktop/`) on Linux and `~/Library/Application Support/tinyasr-desktop/` on macOS.
 

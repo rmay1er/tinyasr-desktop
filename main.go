@@ -97,7 +97,7 @@ func main() {
 		linkCommand()
 		// Окон у приложения нет: без этого обновлённую версию сочтут неудачной.
 		mygo.Updater.ConfirmStart()
-		if a.panel.canUpdate = mygo.Updater.Enabled(); a.panel.canUpdate {
+		if mygo.Updater.Enabled() {
 			go autoUpdate(&a.autoUpdates, func(v string) {
 				mygo.RunOnMain(func() { a.panel.update.Set(v) })
 			})
@@ -139,6 +139,34 @@ func (a *app) buildTray() error {
 	tray.SetAccessibilityLabel("TinyASR Desktop")
 	a.setupTray()
 	return nil
+}
+
+// menuItems — общие пункты меню значка. Автообновления здесь, а не в панели:
+// их меняют один раз.
+func (a *app) menuItems() []*mygo.MenuItem {
+	var items []*mygo.MenuItem
+	// Пакеты .deb и .rpm сами не обновляются.
+	if mygo.Updater.Enabled() {
+		items = append(items,
+			a.autoUpdatesItem(i18n.T("Автообновление", "Automatic updates")),
+			&mygo.MenuItem{Label: i18n.T("Проверить обновления", "Check for updates"), Click: func(*mygo.MenuItem, *mygo.Window) {
+				mygo.RunOnMain(func() {
+					a.showPanel() // ответ виден в панели
+					a.panel.checkNow()
+				})
+			}},
+			&mygo.MenuItem{Type: mygo.MenuItemSeparator})
+	}
+	return append(items,
+		&mygo.MenuItem{Label: i18n.T("Выход", "Quit"), Click: func(*mygo.MenuItem, *mygo.Window) { mygo.App.Quit() }})
+}
+
+func (a *app) setAutoUpdates(on bool) {
+	a.autoUpdates.Store(on)
+	go func() { a.updates <- on }()
+	if on {
+		mygo.RunOnMain(a.panel.checkNow)
+	}
 }
 
 // status красит значок и пишет в панели, что не так.
