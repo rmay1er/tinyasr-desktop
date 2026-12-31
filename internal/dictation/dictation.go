@@ -188,6 +188,10 @@ func (s *Service) finish(t *take) {
 		s.view.Recognizing()
 	}
 	text, err := t.session.Finish()
+	// Before inserting: if that fails, the text can still be copied from the panel.
+	if err == nil && text != "" {
+		s.view.Recognized(text)
+	}
 	if t.typer != nil && err == nil {
 		err = t.typer.finish(text)
 	} else if t.typer != nil {
@@ -198,9 +202,6 @@ func (s *Service) finish(t *take) {
 	if err != nil {
 		s.fail(err)
 		return
-	}
-	if text != "" {
-		s.view.Recognized(text)
 	}
 	// В режиме «по словам» текст уже в поле.
 	if t.mode != config.ModeWords && text != "" {

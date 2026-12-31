@@ -149,7 +149,7 @@ func (l *Listener) handle(_ uintptr, typ uint32, event, _ uintptr) uintptr {
 	if typ == typeLeftMouse || typ == typeRightMouse {
 		l.mu.Lock()
 		defer l.mu.Unlock()
-		if l.held {
+		if l.held && l.hasRoom() {
 			l.send(Event{Kind: Click})
 		}
 		return event
@@ -187,7 +187,7 @@ func (l *Listener) handle(_ uintptr, typ uint32, event, _ uintptr) uintptr {
 		// Автоповтор зажатой F-клавиши не начинает запись заново после отмены.
 	case slices.Contains(l.codes, code):
 		all := !slices.ContainsFunc(l.codes, func(c uint16) bool { return !l.pressed[c] })
-		if down && all && !l.held {
+		if down && all && !l.held && l.hasRoom() {
 			l.held = true
 			l.send(Event{Kind: Down})
 		} else if !down && l.held {
@@ -215,6 +215,10 @@ func (l *Listener) collect(code uint16, down, known bool) {
 		l.send(Event{Kind: Captured, Codes: l.codes})
 	}
 }
+
+// hasRoom reports whether Down or Click may be sent. It keeps two slots free for
+// Cancel and Captured: a lost Up or Cancel would leave the recording on. Under l.mu.
+func (l *Listener) hasRoom() bool { return cap(l.Events)-len(l.Events) > 2 }
 
 // send не блокирует: колбэк перехватчика должен отвечать быстро.
 func (l *Listener) send(e Event) {

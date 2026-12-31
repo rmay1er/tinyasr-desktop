@@ -108,6 +108,8 @@ func Run() {
 
 // listen ждёт разрешений и начинает следить за клавишами.
 func (a *app) listen(firstRun bool) {
+	// Before the permissions: settings changed while waiting must be saved too.
+	go a.dictate.Run()
 	a.allow()
 	if err := a.keys.Start(); err != nil {
 		a.fail(err)
@@ -117,7 +119,6 @@ func (a *app) listen(firstRun bool) {
 	if firstRun && panelAfterPermissions {
 		mygo.RunOnMain(a.showPanel)
 	}
-	a.dictate.Run()
 }
 
 func (a *app) buildTray() error {
