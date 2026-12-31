@@ -3,12 +3,14 @@
 package dictation
 
 import (
+	"errors"
 	"log"
 	"time"
 
 	"tinyasr-desktop/internal/asr"
 	"tinyasr-desktop/internal/config"
 	"tinyasr-desktop/internal/hotkey"
+	"tinyasr-desktop/internal/i18n"
 	"tinyasr-desktop/internal/recorder"
 )
 
@@ -17,6 +19,9 @@ const (
 	minHold = 300 * time.Millisecond
 	// Звук и поп-овер с задержкой, чтобы не срабатывать на шорткатах с той же клавишей.
 	feedbackDelay = 150 * time.Millisecond
+	// The engine works while the user speaks, so after the recording it needs at
+	// most about as long again. This is added on top; later it counts as stuck.
+	engineLimit = 20 * time.Second
 )
 
 // State — чем занято приложение.
@@ -92,7 +97,15 @@ func (s *Service) Run() {
 	var cur *take
 	var feedback <-chan time.Time
 	for {
+		var failed <-chan struct{}
+		if cur != nil {
+			failed = cur.rec.Failed()
+		}
 		select {
+		case <-failed:
+			// Now, not on release: the user would go on speaking into nothing.
+			s.finish(cur)
+			cur = nil
 		case <-feedback:
 			if cur != nil {
 				cur.shown = true
@@ -159,6 +172,7 @@ func (s *Service) begin() *take {
 }
 
 func (s *Service) abort(t *take) {
+	t.session.Kill() // first: a stuck engine would also block the microphone
 	_ = t.rec.Stop()
 	t.session.Abort()
 	if t.typer != nil {
@@ -169,23 +183,34 @@ func (s *Service) abort(t *take) {
 }
 
 func (s *Service) finish(t *take) {
-	if time.Since(t.started) < minHold {
+	released := time.Now()
+	held := released.Sub(t.started)
+	// Before stopping the microphone: a stuck engine would block that too.
+	limit := time.AfterFunc(engineLimit+held, t.session.Kill)
+	micErr := t.rec.Stop()
+	if held < minHold && micErr == nil {
+		limit.Stop()
 		s.abort(t)
 		return
 	}
-	released := time.Now()
 	s.view.Status(Idle, "")
-	if err := t.rec.Stop(); err != nil {
-		log.Print(err)
-	}
 	// После остановки микрофона, чтобы звук не попал в запись.
 	if t.shown {
 		s.view.Recognizing()
 	}
 	text, err := t.session.Finish()
+	if !limit.Stop() && err != nil {
+		log.Print(err)
+		err = errors.New(i18n.T("распознавание зависло и остановлено, попробуй ещё раз", "recognition got stuck and was stopped, try again"))
+	}
 	// Before inserting: if that fails, the text can still be copied from the panel.
 	if err == nil && text != "" {
 		s.view.Recognized(text)
+	}
+	if err == nil && micErr != nil {
+		// The beginning stays in the panel, but half a phrase is not inserted.
+		log.Print(micErr)
+		err = errors.New(i18n.T("микрофон отключился, запись оборвалась", "the microphone disconnected, the recording was cut short"))
 	}
 	if t.typer != nil && err == nil {
 		err = t.typer.finish(text)

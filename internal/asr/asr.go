@@ -174,9 +174,12 @@ func (s *Session) Finish() (string, error) {
 // Words — слова чистового прохода; вызывать после Finish.
 func (s *Session) Words() []Word { return s.words }
 
+// Kill ends a stuck engine: Push and Finish stop waiting for it, Finish returns an error.
+func (s *Session) Kill() { _ = s.cmd.Process.Kill() }
+
 // Abort бросает запись без результата.
 func (s *Session) Abort() {
-	_ = s.cmd.Process.Kill()
+	s.Kill()
 	close(s.chunks)
 	<-s.fed
 	<-s.read
