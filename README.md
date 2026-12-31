@@ -170,7 +170,7 @@ mygo build          # builds for the current platform
 On x86-64 Linux, find the installer, DEB, RPM and archive in `build/linux-amd64/`. On Apple Silicon, the app is in `build/darwin-arm64/`.
 Tests: `go test ./...`, and `./linux/e2e/run.sh` for the whole app in a separate headless GNOME session.
 
-To test an actual Arabic pack download and recognition engine startup in a temporary directory, run `TINYASR_TEST_DOWNLOAD=1 go test -run TestOfficialPack .` after building the engine.
+To test an actual Arabic pack download and recognition engine startup in a temporary directory, run `TINYASR_TEST_DOWNLOAD=1 go test -run TestOfficialPack ./internal/desktop` after building the engine.
 
 On macOS, without `-sign` the app is signed ad hoc, and macOS asks for permissions again after each rebuild.
 If you publish a fork, change `updates` in `mygo.json` to your own repository and key.

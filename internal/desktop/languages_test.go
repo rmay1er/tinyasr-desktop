@@ -1,4 +1,4 @@
-package main
+package desktop
 
 import (
 	"os"
@@ -68,7 +68,7 @@ func TestOfficialPack(t *testing.T) {
 	if os.Getenv("TINYASR_TEST_DOWNLOAD") != "1" {
 		t.Skip("opt in to a real Arabic model download")
 	}
-	engine := filepath.Join("resources", runtime.GOOS+"-"+runtime.GOARCH)
+	engine := filepath.Join("..", "..", "resources", runtime.GOOS+"-"+runtime.GOARCH)
 	if _, err := os.Stat(filepath.Join(engine, "tasr-bin")); err != nil {
 		t.Fatal("build the engine first with ./engine/build.sh")
 	}
