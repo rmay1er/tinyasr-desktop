@@ -4,7 +4,6 @@ package dictation
 
 import (
 	"log"
-	"sync/atomic"
 	"time"
 
 	"tinyasr-desktop/internal/asr"
@@ -81,12 +80,11 @@ type take struct {
 	session *asr.Session
 	rec     *recorder.Recording
 	started time.Time
-	shown   bool         // звук и поп-овер уже показаны
-	mode    string       // режим на момент начала записи
-	clicked *atomic.Bool // щёлкнули мышью: по словам больше не правим
-	typer   wordTyper    // режим «по словам», иначе nil
-	tapped  bool         // начато касанием, а не удержанием
-	free    bool         // клавиши уже отпущены, а запись идёт до следующего нажатия
+	shown   bool      // звук и поп-овер уже показаны
+	mode    string    // режим на момент начала записи
+	typer   wordTyper // режим «по словам», иначе nil
+	tapped  bool      // начато касанием, а не удержанием
+	free    bool      // клавиши уже отпущены, а запись идёт до следующего нажатия
 }
 
 // Run — единственная горутина, владеющая состоянием записи и настройками.
@@ -119,8 +117,6 @@ func (s *Service) Run() {
 			case e.Kind == hotkey.Up && cur != nil:
 				s.finish(cur)
 				cur = nil
-			case e.Kind == hotkey.Click && cur != nil:
-				cur.clicked.Store(true)
 			case e.Kind == hotkey.Cancel && cur != nil:
 				s.abort(cur)
 				cur = nil
@@ -137,12 +133,11 @@ func (s *Service) begin() *take {
 	mode := s.cfg.Mode
 	var live func(string)
 	var typer wordTyper
-	clicked := new(atomic.Bool)
 	switch mode {
 	case config.ModePreview:
 		live = s.view.Draft
 	case config.ModeWords:
-		typer = s.newWordTyper(clicked)
+		typer = s.newWordTyper()
 		live = typer.draft
 	}
 	session, err := asr.Start(s.engine, s.cfg.Lang, live)
@@ -160,7 +155,7 @@ func (s *Service) begin() *take {
 		return nil
 	}
 	s.view.Status(Recording, "")
-	return &take{session: session, rec: rec, started: time.Now(), mode: mode, clicked: clicked, typer: typer}
+	return &take{session: session, rec: rec, started: time.Now(), mode: mode, typer: typer}
 }
 
 func (s *Service) abort(t *take) {

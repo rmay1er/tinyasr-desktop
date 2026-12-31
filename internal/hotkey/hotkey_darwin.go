@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"github.com/ebitengine/purego"
 
@@ -78,6 +79,8 @@ type Listener struct {
 	capture bool
 	caught  []uint16 // набранное в режиме назначения
 	tap     uintptr
+
+	inputs atomic.Uint64
 }
 
 func New(codes []uint16) *Listener {
@@ -147,11 +150,7 @@ func (l *Listener) handle(_ uintptr, typ uint32, event, _ uintptr) uintptr {
 		return event
 	}
 	if typ == typeLeftMouse || typ == typeRightMouse {
-		l.mu.Lock()
-		defer l.mu.Unlock()
-		if l.held && l.hasRoom() {
-			l.send(Event{Kind: Click})
-		}
+		l.inputs.Add(1)
 		return event
 	}
 	code := uint16(getField(event, fieldKeycode))
@@ -169,6 +168,9 @@ func (l *Listener) handle(_ uintptr, typ uint32, event, _ uintptr) uintptr {
 
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if typ == typeKeyDown && !slices.Contains(l.codes, code) {
+		l.inputs.Add(1)
+	}
 	// Флаги несут состояние всех модификаторов: пропущенное отпускание не залипнет.
 	if typ == typeFlagsChanged {
 		flags := getFlags(event)
@@ -216,7 +218,10 @@ func (l *Listener) collect(code uint16, down, known bool) {
 	}
 }
 
-// hasRoom reports whether Down or Click may be sent. It keeps two slots free for
+// Inputs counts mouse clicks and key presses, except the record keys and what we type ourselves.
+func (l *Listener) Inputs() uint64 { return l.inputs.Load() }
+
+// hasRoom reports whether Down may be sent. It keeps two slots free for
 // Cancel and Captured: a lost Up or Cancel would leave the recording on. Under l.mu.
 func (l *Listener) hasRoom() bool { return cap(l.Events)-len(l.Events) > 2 }
 

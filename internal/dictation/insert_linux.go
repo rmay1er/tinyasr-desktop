@@ -35,7 +35,7 @@ type pasteTyper struct {
 	paused         atomic.Bool
 }
 
-func (s *Service) newWordTyper(*atomic.Bool) wordTyper {
+func (s *Service) newWordTyper() wordTyper {
 	t := &pasteTyper{
 		keys: s.cfg.Paste, fail: s.fail, ready: make(chan struct{}),
 		next: make(chan string, 1), quit: make(chan struct{}), done: make(chan error, 1),

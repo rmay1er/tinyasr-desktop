@@ -1,7 +1,6 @@
 package dictation
 
 import (
-	"sync/atomic"
 	"time"
 
 	"tinyasr-desktop/internal/paste"
@@ -15,17 +14,20 @@ type liveTyper func(string)
 
 func (t liveTyper) draft(text string) { t(text) }
 func (liveTyper) start()              {}
-func (liveTyper) finish(string) error { return nil }
-func (liveTyper) pause()              {}
-func (liveTyper) stop()               {}
+
+// finish replaces the draft with the final text: it is more accurate.
+func (t liveTyper) finish(final string) error { t(final); return nil }
+func (liveTyper) pause()                      {}
+func (liveTyper) stop()                       {}
 
 // newWordTyper держит в поле текущий черновик: стирает разошедшийся хвост и допечатывает.
-func (s *Service) newWordTyper(stop *atomic.Bool) wordTyper {
+func (s *Service) newWordTyper() wordTyper {
+	inputs := s.keys.Inputs()
 	var typed []rune
 	return liveTyper(func(draft string) {
 		next := []rune(draft)
-		// После щелчка курсор мог уехать, и стирание задело бы чужой текст.
-		if stop.Load() || len(next) == 0 {
+		// After a click or typing the cursor may be elsewhere, and erasing would hit other text.
+		if s.keys.Inputs() != inputs || len(next) == 0 {
 			return
 		}
 		same := 0
