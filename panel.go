@@ -91,6 +91,9 @@ type panel struct {
 	captured time.Time // когда закончилось назначение клавиши
 	opened   int       // сколько раз открывали панель
 	menuOpen bool      // открыто меню выбора: фокус у него, а не у панели
+
+	updates   *ui.Signal[bool] // проверять обновления самим
+	canUpdate bool             // пакеты .deb и .rpm сами не обновляются
 }
 
 func newPanel(cfg config.Config) *panel {
@@ -113,6 +116,7 @@ func newPanel(cfg config.Config) *panel {
 		glass:     ui.NewSignal(false),
 		update:    ui.NewSignal(""),
 		note:      ui.NewSignal(""),
+		updates:   ui.NewSignal(!cfg.NoUpdates),
 	}
 }
 
@@ -268,6 +272,16 @@ func (a *app) panelView() {
 	ui.Watch(p.lang.Get, func(v, _ string) {
 		go func() { a.langs <- v }()
 	})
+	ui.Watch(p.updates.Get, func(on, _ bool) {
+		// Watch срабатывает и при открытии панели, когда ничего не меняли.
+		if a.autoUpdates.Swap(on) == on {
+			return
+		}
+		go func() { a.updates <- on }()
+		if on {
+			p.checkNow()
+		}
+	})
 	// Esc при назначении клавиши отменяет назначение, а не закрывает панель.
 	ui.Shortcut(0, ui.KeyEscape, func() {
 		if p.languages.open.Peek() {
@@ -320,6 +334,14 @@ func (a *app) settingsView() {
 			a.shortcut()
 		})
 		a.platformSettings()
+		if p.canUpdate {
+			name := i18n.T("Автообновление", "Automatic updates")
+			ui.Divider()
+			ui.Row().Style(setting).Children(func() {
+				ui.Text(name).Style(label)
+				ui.Switch(p.updates, "").Label(name)
+			})
+		}
 	})
 	ui.Show(func() bool { return p.last.Get() != "" }, func() {
 		ui.Column().Style(card).Children(func() {

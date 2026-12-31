@@ -62,6 +62,9 @@ func (a *app) run() {
 		case keys := <-a.pastes:
 			a.cfg.Paste = keys
 			a.save()
+		case on := <-a.updates:
+			a.cfg.NoUpdates = !on
+			a.save()
 		case e := <-a.keys.Events:
 			switch {
 			case e.Kind == hotkey.Down && cur == nil:

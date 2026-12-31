@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -37,12 +38,12 @@ func checkUpdate() (string, error) {
 
 // autoUpdate тихо проверяет обновления при запуске и раз в несколько часов.
 // Новая версия заработает со следующего запуска; ready вызывается, когда она
-// скачана.
-func autoUpdate(ready func(version string)) {
-	if !mygo.Updater.Enabled() {
-		return
-	}
-	for {
+// скачана. Пока enabled выключен, в сеть не ходит.
+func autoUpdate(enabled *atomic.Bool, ready func(version string)) {
+	for ; ; time.Sleep(6 * time.Hour) {
+		if !enabled.Load() {
+			continue
+		}
 		v, err := checkUpdate()
 		if err != nil {
 			log.Print("обновление: ", err)
@@ -50,7 +51,6 @@ func autoUpdate(ready func(version string)) {
 		if v != "" {
 			ready(v)
 		}
-		time.Sleep(6 * time.Hour)
 	}
 }
 

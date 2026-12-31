@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -29,6 +30,10 @@ type app struct {
 	pastes chan string
 	tray   *mygo.Tray
 	over   *overlay
+
+	// updates — новое положение переключателя, autoUpdates — текущее.
+	updates     chan bool
+	autoUpdates atomic.Bool
 
 	soundStart, soundStop string
 
@@ -62,7 +67,8 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	a := &app{engine: engine, dir: dir, cfg: cfg, keys: hotkey.New(cfg.Keys), langs: make(chan string, 1), modes: make(chan string, 1), pastes: make(chan string, 1), panel: newPanel(cfg)}
+	a := &app{engine: engine, dir: dir, cfg: cfg, keys: hotkey.New(cfg.Keys), langs: make(chan string, 1), modes: make(chan string, 1), pastes: make(chan string, 1), updates: make(chan bool, 1), panel: newPanel(cfg)}
+	a.autoUpdates.Store(!cfg.NoUpdates)
 	if !a.prepare() {
 		return
 	}
@@ -91,9 +97,11 @@ func main() {
 		linkCommand()
 		// Окон у приложения нет: без этого обновлённую версию сочтут неудачной.
 		mygo.Updater.ConfirmStart()
-		go autoUpdate(func(v string) {
-			mygo.RunOnMain(func() { a.panel.update.Set(v) })
-		})
+		if a.panel.canUpdate = mygo.Updater.Enabled(); a.panel.canUpdate {
+			go autoUpdate(&a.autoUpdates, func(v string) {
+				mygo.RunOnMain(func() { a.panel.update.Set(v) })
+			})
+		}
 		go a.listen(firstRun)
 		// Клик по приложению, которое уже запущено: без этого ничего не видно.
 		mygo.App.OnActivate(func(bool) { a.showPanel() })
