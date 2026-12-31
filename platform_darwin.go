@@ -4,7 +4,6 @@ import (
 	"context"
 	"log"
 	"os/exec"
-	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -14,9 +13,9 @@ import (
 
 	"tinyasr-desktop/internal/caret"
 	"tinyasr-desktop/internal/config"
+	"tinyasr-desktop/internal/dictation"
 	"tinyasr-desktop/internal/hotkey"
 	"tinyasr-desktop/internal/i18n"
-	"tinyasr-desktop/internal/paste"
 )
 
 const (
@@ -47,7 +46,7 @@ func (a *app) allow() {
 		}
 	}
 	for !permissionflow.Allowed(permissionflow.Accessibility) {
-		a.status(stateWarning, i18n.T("Выдай доступ Accessibility в настройках", "Allow Accessibility access in Settings"))
+		a.Status(dictation.Warning, i18n.T("Выдай доступ Accessibility в настройках", "Allow Accessibility access in Settings"))
 		time.Sleep(2 * time.Second)
 	}
 }
@@ -75,9 +74,6 @@ func (a *app) autoUpdatesItem(name string) *mygo.MenuItem {
 	}
 	return &mygo.MenuItem{Label: name, Badge: state, Click: func(*mygo.MenuItem, *mygo.Window) { a.setAutoUpdates(!on) }}
 }
-
-// insert вставляет распознанный текст в активное поле.
-func (a *app) insert(text string, _ time.Time) error { return paste.Text(text) }
 
 func playCommand(path string) (*exec.Cmd, error) { return exec.Command("afplay", path), nil }
 
@@ -149,7 +145,7 @@ func (p *panel) keysLabel() string { return hotkey.Label(p.keys.Get()) }
 // shellLink и shellState нужны только GNOME.
 type shellLink struct{}
 
-func (a *app) shellState(trayState) {}
+func (a *app) shellState(dictation.State) {}
 
 func (a *app) cancelCapture() { a.keys.CancelCapture() }
 
@@ -178,39 +174,5 @@ func (a *app) shortcut() {
 				})
 			})
 		})
-	})
-}
-
-// liveTyper печатает прямо во время записи: клавиша записи набору не мешает.
-type liveTyper func(string)
-
-func (t liveTyper) draft(text string) { t(text) }
-func (liveTyper) start()              {}
-func (liveTyper) finish(string) error { return nil }
-func (liveTyper) pause()              {}
-func (liveTyper) stop()               {}
-
-// newWordTyper держит в поле текущий черновик: стирает разошедшийся хвост и допечатывает.
-func (a *app) newWordTyper(stop *atomic.Bool) wordTyper {
-	var typed []rune
-	return liveTyper(func(draft string) {
-		next := []rune(draft)
-		// После щелчка курсор мог уехать, и стирание задело бы чужой текст.
-		if stop.Load() || len(next) == 0 {
-			return
-		}
-		same := 0
-		for same < len(typed) && same < len(next) && typed[same] == next[same] {
-			same++
-		}
-		if err := paste.Erase(len(typed) - same); err != nil {
-			a.fail(err)
-			return
-		}
-		if err := paste.Type(string(next[same:])); err != nil {
-			a.fail(err)
-			return
-		}
-		typed = next
 	})
 }

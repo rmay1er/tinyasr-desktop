@@ -5,6 +5,8 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/godbus/dbus/v5"
+
+	"tinyasr-desktop/internal/dictation"
 )
 
 // Дополнение для GNOME Shell: щелчок по верхней строке открывает панель, а под
@@ -19,12 +21,8 @@ const (
 type shellLink struct {
 	bus *dbus.Conn
 	// Ниже — только на главном потоке.
-	state trayState
+	state dictation.State
 	owner string // подключённая оболочка
-}
-
-func (s trayState) String() string {
-	return [...]string{stateIdle: "idle", stateRecording: "recording", stateWarning: "warning"}[s]
 }
 
 func (a *app) serveShell() error {
@@ -85,7 +83,7 @@ func (a *app) attachShell(owner string) {
 }
 
 // shellState передаёт дополнению состояние значка. На главном потоке.
-func (a *app) shellState(state trayState) {
+func (a *app) shellState(state dictation.State) {
 	a.shell.state = state
 	if a.shell.bus != nil {
 		if err := a.shell.bus.Emit(shellPath, shellName+".StateChanged", state.String()); err != nil {

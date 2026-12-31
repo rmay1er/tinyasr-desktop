@@ -176,6 +176,13 @@ func (l *Listener) follow(signals <-chan *dbus.Signal) {
 	}
 }
 
+// Single: назначена одна клавиша без модификаторов.
+func (l *Listener) Single() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.single
+}
+
 func (l *Listener) setTrigger(trigger string) {
 	l.mu.Lock()
 	l.single = trigger != "" && !strings.ContainsAny(trigger, "<+")

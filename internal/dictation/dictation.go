@@ -1,11 +1,11 @@
-package main
+// Package dictation ведёт запись: клавиши, микрофон, движок, вставка текста.
+// Об интерфейсе знает только через View.
+package dictation
 
 import (
 	"log"
 	"sync/atomic"
 	"time"
-
-	"github.com/egoist/mygo"
 
 	"tinyasr-desktop/internal/asr"
 	"tinyasr-desktop/internal/config"
@@ -19,6 +19,54 @@ const (
 	// Звук и поп-овер с задержкой, чтобы не срабатывать на шорткатах с той же клавишей.
 	feedbackDelay = 150 * time.Millisecond
 )
+
+// State — чем занято приложение.
+type State int
+
+const (
+	Idle State = iota
+	Recording
+	Warning
+)
+
+func (s State) String() string {
+	return [...]string{Idle: "idle", Recording: "recording", Warning: "warning"}[s]
+}
+
+// View показывает ход записи. Методы вызываются не с главного потока.
+type View interface {
+	// Status меняет состояние; message пусто, когда всё в порядке.
+	Status(state State, message string)
+	// Started: запись идёт. level — громкость от 0 до 1, live — будет черновик.
+	Started(level func() float32, live bool)
+	Draft(text string)
+	// Recognizing: микрофон закрыт, идёт распознавание.
+	Recognizing()
+	// Hide убирает всё, что показали Started и Recognizing.
+	Hide()
+	// Recognized получает готовый текст до вставки.
+	Recognized(text string)
+	KeysCaptured(codes []uint16)
+}
+
+// Service владеет записью и настройками.
+type Service struct {
+	engine  string // папка с движком внутри приложения
+	dir     string
+	cfg     config.Config
+	keys    *hotkey.Listener
+	view    View
+	changes chan func(*config.Config)
+}
+
+func New(engine, dir string, cfg config.Config, keys *hotkey.Listener, view View) *Service {
+	return &Service{engine: engine, dir: dir, cfg: cfg, keys: keys, view: view, changes: make(chan func(*config.Config), 1)}
+}
+
+// Change меняет настройки и сохраняет их. Не ждёт, вызывать можно с любого потока.
+func (s *Service) Change(change func(*config.Config)) {
+	go func() { s.changes <- change }()
+}
 
 // wordTyper держит в активном поле текущий черновик.
 type wordTyper interface {
@@ -41,8 +89,8 @@ type take struct {
 	free    bool         // клавиши уже отпущены, а запись идёт до следующего нажатия
 }
 
-// run — единственная горутина, владеющая состоянием записи и настройками.
-func (a *app) run() {
+// Run — единственная горутина, владеющая состоянием записи и настройками.
+func (s *Service) Run() {
 	var cur *take
 	var feedback <-chan time.Time
 	for {
@@ -50,25 +98,15 @@ func (a *app) run() {
 		case <-feedback:
 			if cur != nil {
 				cur.shown = true
-				play(a.soundStart)
-				a.over.show(cur.rec.Level, cur.mode == config.ModePreview)
+				s.view.Started(cur.rec.Level, cur.mode == config.ModePreview)
 			}
-		case lang := <-a.langs:
-			a.cfg.Lang = lang
-			a.save()
-		case mode := <-a.modes:
-			a.cfg.Mode = mode
-			a.save()
-		case keys := <-a.pastes:
-			a.cfg.Paste = keys
-			a.save()
-		case on := <-a.updates:
-			a.cfg.NoUpdates = !on
-			a.save()
-		case e := <-a.keys.Events:
+		case change := <-s.changes:
+			change(&s.cfg)
+			s.save()
+		case e := <-s.keys.Events:
 			switch {
 			case e.Kind == hotkey.Down && cur == nil:
-				if cur = a.begin(); cur != nil {
+				if cur = s.begin(); cur != nil {
 					feedback = time.After(feedbackDelay)
 				}
 			case e.Kind == hotkey.Down && cur.free:
@@ -79,76 +117,75 @@ func (a *app) run() {
 				cur.free, cur.tapped = true, true
 				cur.typer.start()
 			case e.Kind == hotkey.Up && cur != nil:
-				a.finish(cur)
+				s.finish(cur)
 				cur = nil
 			case e.Kind == hotkey.Click && cur != nil:
 				cur.clicked.Store(true)
 			case e.Kind == hotkey.Cancel && cur != nil:
-				a.abort(cur)
+				s.abort(cur)
 				cur = nil
 			case e.Kind == hotkey.Captured:
-				a.cfg.Keys = e.Codes
-				a.save()
-				mygo.RunOnMain(func() { a.panel.keyCaptured(e.Codes) })
+				s.cfg.Keys = e.Codes
+				s.save()
+				s.view.KeysCaptured(e.Codes)
 			}
 		}
 	}
 }
 
-func (a *app) begin() *take {
-	mode := a.cfg.Mode
+func (s *Service) begin() *take {
+	mode := s.cfg.Mode
 	var live func(string)
 	var typer wordTyper
 	clicked := new(atomic.Bool)
 	switch mode {
 	case config.ModePreview:
-		live = a.over.text
+		live = s.view.Draft
 	case config.ModeWords:
-		typer = a.newWordTyper(clicked)
+		typer = s.newWordTyper(clicked)
 		live = typer.draft
 	}
-	s, err := asr.Start(a.engine, a.cfg.Lang, live)
+	session, err := asr.Start(s.engine, s.cfg.Lang, live)
 	if err != nil {
-		a.fail(err)
+		s.fail(err)
 		return nil
 	}
-	rec, err := recorder.Start(s.Push)
+	rec, err := recorder.Start(session.Push)
 	if err != nil {
-		s.Abort()
+		session.Abort()
 		if typer != nil {
 			typer.stop()
 		}
-		a.fail(err)
+		s.fail(err)
 		return nil
 	}
-	a.status(stateRecording, "")
-	return &take{session: s, rec: rec, started: time.Now(), mode: mode, clicked: clicked, typer: typer}
+	s.view.Status(Recording, "")
+	return &take{session: session, rec: rec, started: time.Now(), mode: mode, clicked: clicked, typer: typer}
 }
 
-func (a *app) abort(t *take) {
+func (s *Service) abort(t *take) {
 	_ = t.rec.Stop()
 	t.session.Abort()
 	if t.typer != nil {
 		t.typer.stop()
 	}
-	a.over.hide()
-	a.status(stateIdle, "")
+	s.view.Hide()
+	s.view.Status(Idle, "")
 }
 
-func (a *app) finish(t *take) {
+func (s *Service) finish(t *take) {
 	if time.Since(t.started) < minHold {
-		a.abort(t)
+		s.abort(t)
 		return
 	}
 	released := time.Now()
-	a.status(stateIdle, "")
+	s.view.Status(Idle, "")
 	if err := t.rec.Stop(); err != nil {
 		log.Print(err)
 	}
 	// После остановки микрофона, чтобы звук не попал в запись.
 	if t.shown {
-		play(a.soundStop)
-		a.over.busy()
+		s.view.Recognizing()
 	}
 	text, err := t.session.Finish()
 	if t.typer != nil && err == nil {
@@ -157,31 +194,31 @@ func (a *app) finish(t *take) {
 		t.typer.stop()
 	}
 	// Прячем до вставки: она ещё полсекунды ждёт, чтобы вернуть буфер.
-	a.over.hide()
+	s.view.Hide()
 	if err != nil {
-		a.fail(err)
+		s.fail(err)
 		return
 	}
 	if text != "" {
-		mygo.RunOnMain(func() { a.panel.last.Set(text) })
+		s.view.Recognized(text)
 	}
 	// В режиме «по словам» текст уже в поле.
 	if t.mode != config.ModeWords && text != "" {
-		if err := a.insert(text, released); err != nil {
-			a.fail(err)
+		if err := s.insert(text, released); err != nil {
+			s.fail(err)
 			return
 		}
 	}
-	a.status(stateIdle, "")
+	s.view.Status(Idle, "")
 }
 
-func (a *app) save() {
-	if err := config.Save(a.dir, a.cfg); err != nil {
-		a.fail(err)
+func (s *Service) save() {
+	if err := config.Save(s.dir, s.cfg); err != nil {
+		s.fail(err)
 	}
 }
 
-func (a *app) fail(err error) {
+func (s *Service) fail(err error) {
 	log.Print(err)
-	a.status(stateWarning, err.Error())
+	s.view.Status(Warning, err.Error())
 }

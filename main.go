@@ -17,24 +17,19 @@ import (
 	"tinyasr-desktop/internal/asr"
 	"tinyasr-desktop/internal/cli"
 	"tinyasr-desktop/internal/config"
+	"tinyasr-desktop/internal/dictation"
 	"tinyasr-desktop/internal/hotkey"
 	"tinyasr-desktop/internal/i18n"
 	"tinyasr-desktop/internal/models"
 )
 
 type app struct {
-	engine string // папка с движком внутри приложения
-	dir    string
-	cfg    config.Config
-	keys   *hotkey.Listener
-	langs  chan string
-	modes  chan string
-	pastes chan string
-	tray   *mygo.Tray
-	over   *overlay
+	dir     string
+	keys    *hotkey.Listener
+	dictate *dictation.Service
+	tray    *mygo.Tray
+	over    *overlay
 
-	// updates — новое положение переключателя, autoUpdates — текущее.
-	updates     chan bool
 	autoUpdates atomic.Bool
 
 	soundStart, soundStop string
@@ -69,7 +64,8 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	a := &app{engine: engine, dir: dir, cfg: cfg, keys: hotkey.New(cfg.Keys), langs: make(chan string, 1), modes: make(chan string, 1), pastes: make(chan string, 1), updates: make(chan bool, 1), panel: newPanel(cfg)}
+	a := &app{dir: dir, keys: hotkey.New(cfg.Keys), panel: newPanel(cfg)}
+	a.dictate = dictation.New(engine, dir, cfg, a.keys, a)
 	a.autoUpdates.Store(!cfg.NoUpdates)
 	if !a.prepare() {
 		return
@@ -124,15 +120,15 @@ func (a *app) listen(firstRun bool) {
 		a.fail(err)
 		return
 	}
-	a.status(stateIdle, "")
+	a.Status(dictation.Idle, "")
 	if firstRun && panelAfterPermissions {
 		mygo.RunOnMain(a.showPanel)
 	}
-	a.run()
+	a.dictate.Run()
 }
 
 func (a *app) buildTray() error {
-	icon, template := iconPNG(stateIdle)
+	icon, template := iconPNG(dictation.Idle)
 	tray, err := mygo.NewTray(mygo.TrayOptions{ID: "tinyasr-desktop", Icon: icon, IconIsTemplate: template})
 	if err != nil {
 		return err
@@ -165,20 +161,8 @@ func (a *app) menuItems() []*mygo.MenuItem {
 
 func (a *app) setAutoUpdates(on bool) {
 	a.autoUpdates.Store(on)
-	go func() { a.updates <- on }()
+	a.dictate.Change(func(c *config.Config) { c.NoUpdates = !on })
 	if on {
 		mygo.RunOnMain(a.panel.checkNow)
 	}
-}
-
-// status красит значок и пишет в панели, что не так.
-func (a *app) status(state trayState, message string) {
-	icon, template := iconPNG(state)
-	mygo.RunOnMain(func() {
-		if err := a.tray.SetIcon(icon, template); err != nil {
-			log.Print(err)
-		}
-		a.panel.message.Set(message)
-		a.shellState(state)
-	})
 }

@@ -8,8 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/ebitengine/purego"
@@ -18,6 +16,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"tinyasr-desktop/internal/config"
+	"tinyasr-desktop/internal/dictation"
+	"tinyasr-desktop/internal/hotkey"
 	"tinyasr-desktop/internal/i18n"
 	"tinyasr-desktop/internal/paste"
 )
@@ -28,9 +28,6 @@ const (
 	// Иначе при первом запуске панель закрыла бы собой вопрос системы.
 	panelAfterPermissions = true
 
-	// Столько после отпускания сочетания ждём, пока поднимут все его клавиши:
-	// с зажатым Alt вставка стала бы другим шорткатом.
-	releaseDelay = 350 * time.Millisecond
 	// Отступ поп-овера от нижнего края экрана.
 	overlayBottom = 48
 	// Отступ панели от края экрана и верхней строки.
@@ -96,12 +93,12 @@ func layerShell() bool {
 
 // allow заранее просит разрешение на вставку, чтобы вопрос не всплыл во время диктовки.
 func (a *app) allow() {
-	a.status(stateWarning, i18n.T("Разреши ввод текста в окне системы", "Allow pasting in the system dialog"))
+	a.Status(dictation.Warning, i18n.T("Разреши ввод текста в окне системы", "Allow pasting in the system dialog"))
 	if err := paste.Prepare(context.Background()); err != nil {
 		// Не мешает диктовать: текст останется в буфере, а вставка спросит ещё раз.
 		log.Print("разрешение на вставку: ", err)
 	}
-	a.status(stateWarning, i18n.T("Подтверди клавиши записи в окне системы", "Confirm the record keys in the system dialog"))
+	a.Status(dictation.Warning, i18n.T("Подтверди клавиши записи в окне системы", "Confirm the record keys in the system dialog"))
 }
 
 // setupTray: GNOME по щелчку открывает только меню, KDE и другие — панель.
@@ -123,12 +120,6 @@ func (a *app) autoUpdatesItem(name string) *mygo.MenuItem {
 		Checked: a.autoUpdates.Load(),
 		Click:   func(it *mygo.MenuItem, _ *mygo.Window) { a.setAutoUpdates(it.Checked) },
 	}
-}
-
-// insert вставляет распознанный текст в активное поле.
-func (a *app) insert(text string, released time.Time) error {
-	time.Sleep(time.Until(released.Add(releaseDelay)))
-	return paste.Text(text, a.cfg.Paste)
 }
 
 func playCommand(path string) (*exec.Cmd, error) {
@@ -250,37 +241,14 @@ func (p *panel) recordHint() string {
 }
 
 // keysLabel — сочетание, как его называет система.
-func (p *panel) keysLabel() string { return triggerLabel(p.trigger.Get()) }
-
-// triggerLabel убирает лишнее из ответа GNOME вида «Press <Control><Alt>space».
-func triggerLabel(trigger string) string {
-	if i := strings.IndexByte(trigger, '<'); i >= 0 {
-		trigger = trigger[i:]
-		var mods string
-		for _, m := range [][2]string{{"<Super>", "Super+"}, {"<Control>", "Ctrl+"}, {"<Alt>", "Alt+"}, {"<Shift>", "Shift+"}} {
-			if rest := strings.Replace(trigger, m[0], "", 1); rest != trigger {
-				trigger, mods = rest, mods+m[1]
-			}
-		}
-		trigger = mods + strings.NewReplacer("<", "", ">", "+").Replace(trigger)
-	} else {
-		trigger = strings.TrimPrefix(trigger, "Press ")
-	}
-	if i := strings.LastIndexByte(trigger, '+') + 1; i < len(trigger) {
-		trigger = trigger[:i] + strings.ToUpper(trigger[i:i+1]) + trigger[i+1:]
-	}
-	if trigger == "" {
-		return i18n.T("не назначены", "not set")
-	}
-	return trigger
-}
+func (p *panel) keysLabel() string { return hotkey.TriggerLabel(p.trigger.Get()) }
 
 func (a *app) cancelCapture() {}
 
 // platformSettings — чем вставлять: терминалам нужен Ctrl+Shift+V.
 func (a *app) platformSettings() {
 	ui.Watch(a.panel.paste.Get, func(v, _ string) {
-		go func() { a.pastes <- v }()
+		a.dictate.Change(func(c *config.Config) { c.Paste = v })
 	})
 	ui.Divider()
 	ui.Row().Style(setting).Children(func() {
@@ -301,114 +269,4 @@ func (a *app) shortcut() {
 	ui.ButtonBase().Label(i18n.T("Изменить сочетание", "Change shortcut")).Style(keyRow).OnClick(click).Children(func() {
 		ui.Box().Style(keycap).Children(func() { ui.Text(a.panel.keysLabel).Style(s.FontSize(13)) })
 	})
-}
-
-// pasteTyper правит текст в поле вслед за черновиком. Wayland складывает
-// набираемое с зажатыми модификаторами, поэтому ждёт, пока их отпустят.
-type pasteTyper struct {
-	keys  string
-	fail  func(error)
-	ready chan struct{} // закрыт, когда печатать можно
-	next  chan string   // последний черновик, старые неважны
-	quit  chan struct{}
-	done  chan error
-
-	once, quitOnce sync.Once
-	paused         atomic.Bool
-}
-
-func (a *app) newWordTyper(*atomic.Bool) wordTyper {
-	t := &pasteTyper{
-		keys: a.cfg.Paste, fail: a.fail, ready: make(chan struct{}),
-		next: make(chan string, 1), quit: make(chan struct{}), done: make(chan error, 1),
-	}
-	// Одну клавишу без модификаторов можно держать: набору она не мешает.
-	single := make(chan bool, 1)
-	mygo.RunOnMain(func() { single <- !strings.Contains(triggerLabel(a.panel.trigger.Peek()), "+") })
-	if <-single {
-		t.start()
-	}
-	go func() { t.done <- t.run() }()
-	return t
-}
-
-func (t *pasteTyper) draft(text string) {
-	if text == "" {
-		return
-	}
-	for {
-		select {
-		case t.next <- text:
-			return
-		default:
-		}
-		select { // вытесняем устаревший
-		case <-t.next:
-		default:
-		}
-	}
-}
-
-func (t *pasteTyper) start() { t.once.Do(func() { close(t.ready) }) }
-
-// finish заменяет черновик чистовым текстом: он точнее.
-func (t *pasteTyper) finish(final string) error {
-	if t.paused.Load() {
-		time.Sleep(releaseDelay)
-		t.paused.Store(false)
-	}
-	t.draft(final)
-	t.start()
-	close(t.next)
-	return <-t.done
-}
-
-func (t *pasteTyper) pause() { t.paused.Store(true) }
-
-func (t *pasteTyper) stop() { t.quitOnce.Do(func() { close(t.quit) }) }
-
-func (t *pasteTyper) run() error {
-	select {
-	case <-t.ready:
-	case <-t.quit:
-		return nil
-	}
-	time.Sleep(releaseDelay)
-	var editor *paste.Editor
-	var err error
-	defer func() {
-		if editor != nil {
-			if err := editor.Close(); err != nil {
-				log.Print(err)
-			}
-		}
-	}()
-	for {
-		select {
-		case <-t.quit:
-			return err
-		case text, ok := <-t.next:
-			if !ok {
-				return err
-			}
-			if t.paused.Load() {
-				continue // чистовой текст заменит пропущенное
-			}
-			if err != nil {
-				continue // набор остановлен, ждём конца записи
-			}
-			if editor == nil {
-				editor, err = paste.Edit(t.keys)
-			}
-			if err == nil {
-				err = editor.Set(text)
-			}
-			if errors.Is(err, paste.ErrMoved) {
-				err = errors.New(i18n.T("набор остановлен: открыто другое приложение", "typing stopped: another app became active"))
-			}
-			if err != nil {
-				t.fail(err)
-			}
-		}
-	}
 }

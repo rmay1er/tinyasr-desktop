@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"tinyasr-desktop/internal/config"
+	"tinyasr-desktop/internal/dictation"
 	"tinyasr-desktop/internal/i18n"
 	"tinyasr-desktop/internal/models"
 )
@@ -44,27 +45,18 @@ func lineIcon(body string) *ui.SVG {
 // menuIcon — значок строки меню: волна и под ней «asr».
 var menuIcon = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="1.5" d="M3 4.5v2M7 2.5v6M11 1v9M15 3v5M19 4.5v2"/><path stroke-width="1.1" d="M7.7 13.62C6.3 11.82 4.5 13.18 4.5 14.75S6.3 17.68 7.7 15.88M7.9 12.5v4.5M12.7 13.04C10.7 11.82 9.1 14.07 11.2 14.75S11.7 17.68 9.7 16.46M14.5 12.5v4.5M14.5 14.53C15.1 12.5 16.5 12.28 17.5 12.95"/></svg>`))
 
-// trayState — то, что показывает значок.
-type trayState int
-
-const (
-	stateIdle trayState = iota
-	stateRecording
-	stateWarning
-)
-
 // iconPNG рисует значок. Обычный — шаблон: macOS сама красит его под строку меню.
-func iconPNG(state trayState) (data []byte, template bool) {
+func iconPNG(state dictation.State) (data []byte, template bool) {
 	var c color.Color = color.Black
 	switch state {
-	case stateRecording:
+	case dictation.Recording:
 		c = color.NRGBA{R: 255, G: 69, B: 58, A: 255}
-	case stateWarning:
+	case dictation.Warning:
 		c = color.NRGBA{R: 255, G: 159, B: 10, A: 255}
 	}
 	var b bytes.Buffer
 	_ = png.Encode(&b, menuIcon.Image(44, 36, c)) // в буфер PNG пишется без ошибок
-	return b.Bytes(), state == stateIdle
+	return b.Bytes(), state == dictation.Idle
 }
 
 // panel — окно под значком. Сигналы меняются только на главном потоке.
@@ -262,10 +254,10 @@ func (a *app) panelView() {
 	vibrant := c.Vibrancy()
 
 	ui.Watch(p.mode.Get, func(v, _ int) {
-		go func() { a.modes <- modeCodes[v] }()
+		a.dictate.Change(func(c *config.Config) { c.Mode = modeCodes[v] })
 	})
 	ui.Watch(p.lang.Get, func(v, _ string) {
-		go func() { a.langs <- v }()
+		a.dictate.Change(func(c *config.Config) { c.Lang = v })
 	})
 	// Esc при назначении клавиши отменяет назначение, а не закрывает панель.
 	ui.Shortcut(0, ui.KeyEscape, func() {
