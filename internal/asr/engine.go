@@ -1,4 +1,4 @@
-package main
+package asr
 
 import (
 	"errors"
@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 )
 
-// engineDir — папка с tasr-bin и models внутри приложения.
-func engineDir() (string, error) {
+// EngineDir — папка с tasr-bin и models внутри приложения.
+func EngineDir() (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return "", err

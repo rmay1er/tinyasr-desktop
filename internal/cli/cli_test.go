@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"os"
@@ -14,7 +14,7 @@ import (
 // engineForTest — движок, собранный ./engine/build.sh.
 func engineForTest(t *testing.T) string {
 	t.Helper()
-	dir := filepath.Join("resources", runtime.GOOS+"-"+runtime.GOARCH)
+	dir := filepath.Join("..", "..", "resources", runtime.GOOS+"-"+runtime.GOARCH)
 	if _, err := os.Stat(filepath.Join(dir, "tasr-bin")); err != nil {
 		t.Skip("движок не собран: ./engine/build.sh")
 	}
@@ -26,7 +26,7 @@ func sample(t *testing.T) []float32 {
 	if runtime.GOOS == "linux" && findFFmpeg() == "" {
 		t.Skip("нужен ffmpeg")
 	}
-	f, err := os.Open("testdata/jfk.wav")
+	f, err := os.Open("../../testdata/jfk.wav")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,12 +78,12 @@ func TestTranscribe(t *testing.T) {
 func TestCLIUsage(t *testing.T) {
 	for _, args := range [][]string{{"nope"}, {"transcribe"}, {"transcribe", "a", "b"}, {"transcribe", "a", "--lang", "xx"}} {
 		var out, errOut strings.Builder
-		if code := runCLI(args, strings.NewReader(""), &out, &errOut); code != exitUsage || errOut.Len() == 0 {
+		if code := Run(args, strings.NewReader(""), &out, &errOut); code != exitUsage || errOut.Len() == 0 {
 			t.Errorf("%q: код %d, %q", args, code, errOut.String())
 		}
 	}
 	var out strings.Builder
-	if code := runCLI([]string{"transcribe", "--help"}, nil, &out, &out); code != exitOK || strings.Contains(out.String(), "%!") {
+	if code := Run([]string{"transcribe", "--help"}, nil, &out, &out); code != exitOK || strings.Contains(out.String(), "%!") {
 		t.Errorf("справка: код %d\n%s", code, out.String())
 	}
 }

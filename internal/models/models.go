@@ -9,9 +9,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 )
 
@@ -20,6 +23,13 @@ const bundled = "en-ru-uk"
 type pack struct {
 	size   int64
 	digest string
+}
+
+// Codes lists every language code, sorted by the language name.
+func Codes() []string {
+	codes := slices.Collect(maps.Keys(Languages))
+	slices.SortFunc(codes, func(a, b string) int { return strings.Compare(Languages[a], Languages[b]) })
+	return codes
 }
 
 func Bundled(code string) bool { return packs[code] == bundled }

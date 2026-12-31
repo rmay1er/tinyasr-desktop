@@ -1,4 +1,5 @@
-package main
+// Package cli — команда tinyasr: расшифровка файлов без запуска приложения.
+package cli
 
 import (
 	"encoding/binary"
@@ -34,8 +35,8 @@ func (e usageError) Error() string { return e.msg }
 
 // cliName — как вызвать эту программу из терминала.
 func cliName() string {
-	if filepath.Base(os.Args[0]) == command {
-		return command
+	if filepath.Base(os.Args[0]) == Command {
+		return Command
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -85,7 +86,8 @@ Examples:
 `, cliName(), audioInputs)
 }
 
-func runCLI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+// Run выполняет команду и возвращает код выхода.
+func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var err error
 	switch args[0] {
 	case "help", "-h", "--help":
@@ -141,13 +143,13 @@ func transcribeCommand(args []string, stdin io.Reader, stdout io.Writer) error {
 	if len(files) != 1 {
 		return usageError{fmt.Sprintf("expected one audio file, got %d.\n  %s transcribe recording.m4a --lang ru", len(files), cliName())}
 	}
-	if !slices.Contains(langCodes, *lang) {
-		return usageError{fmt.Sprintf("unknown language %q, use one of: %s.\n  %s transcribe recording.m4a --lang en", *lang, strings.Join(langCodes, ", "), cliName())}
+	if !slices.Contains(models.Codes(), *lang) {
+		return usageError{fmt.Sprintf("unknown language %q, use one of: %s.\n  %s transcribe recording.m4a --lang en", *lang, strings.Join(models.Codes(), ", "), cliName())}
 	}
 	if !models.Installed(dir, *lang) {
 		return usageError{fmt.Sprintf("language %q is not installed. Open Language in TinyASR Desktop", *lang)}
 	}
-	engine, err := engineDir()
+	engine, err := asr.EngineDir()
 	if err != nil {
 		return err
 	}

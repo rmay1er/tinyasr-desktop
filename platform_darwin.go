@@ -2,12 +2,8 @@ package main
 
 import (
 	"context"
-	"errors"
-	"io"
 	"log"
 	"os/exec"
-	"path/filepath"
-	"strings"
 	"sync/atomic"
 	"time"
 
@@ -24,9 +20,6 @@ import (
 )
 
 const (
-	computer    = "Mac"
-	audioInputs = `wav, m4a, mp3, aiff, caf, flac, mp4.
-            Other formats (for example ogg) need ffmpeg installed.`
 	monospace = "Menlo"
 
 	// При первом запуске панель открывается сразу.
@@ -41,9 +34,6 @@ func modeNames() []string {
 
 // prepare вызывается до запуска интерфейса. false — запускаться не нужно.
 func (a *app) prepare() bool { return true }
-
-// engineFolder — папка ресурсов по пути к бинарнику.
-func engineFolder(exe string) string { return filepath.Join(filepath.Dir(exe), "..", "Resources") }
 
 // allow просит разрешения и ждёт, пока пользователь выдаст доступ к клавиатуре.
 func (a *app) allow() {
@@ -161,11 +151,6 @@ type shellLink struct{}
 
 func (a *app) shellState(trayState) {}
 
-// platformCommands — команды, которые есть только в этой системе.
-var platformCommands map[string]func(args []string, stdout io.Writer) error
-
-const platformHelp = ""
-
 func (a *app) cancelCapture() { a.keys.CancelCapture() }
 
 // platformSettings — строки панели, которые есть только в этой системе.
@@ -194,19 +179,6 @@ func (a *app) shortcut() {
 			})
 		})
 	})
-}
-
-// convert превращает path в WAV: сначала системным конвертером, потом ffmpeg.
-func convert(path, out string) error {
-	msg, err := exec.Command("/usr/bin/afconvert", "-f", "WAVE", "-d", "LEF32@16000", "-c", "1", "--mix", path, out).CombinedOutput()
-	if err == nil {
-		return nil
-	}
-	ffmpeg := findFFmpeg()
-	if ffmpeg == "" {
-		return errors.New("cannot decode the audio: " + strings.TrimSpace(string(msg)) + "\n  For ogg and other formats install ffmpeg: brew install ffmpeg")
-	}
-	return ffmpegConvert(ffmpeg, path, out)
 }
 
 // liveTyper печатает прямо во время записи: клавиша записи набору не мешает.

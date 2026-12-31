@@ -14,6 +14,8 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"tinyasr-desktop/internal/asr"
+	"tinyasr-desktop/internal/cli"
 	"tinyasr-desktop/internal/config"
 	"tinyasr-desktop/internal/hotkey"
 	"tinyasr-desktop/internal/i18n"
@@ -45,11 +47,11 @@ type app struct {
 func main() {
 	// С аргументами это CLI, без них — приложение в трее. -psn_… добавляет сам macOS.
 	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-psn") {
-		os.Exit(runCLI(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+		os.Exit(cli.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 	}
 	// «tinyasr» без аргументов — это справка, а не запуск трея: иначе агент зависнет.
-	if filepath.Base(os.Args[0]) == command {
-		os.Exit(runCLI([]string{"help"}, os.Stdin, os.Stdout, os.Stderr))
+	if filepath.Base(os.Args[0]) == cli.Command {
+		os.Exit(cli.Run([]string{"help"}, os.Stdin, os.Stdout, os.Stderr))
 	}
 	dir, err := config.Dir()
 	if err != nil {
@@ -63,7 +65,7 @@ func main() {
 		cfg.Mode = config.ModeNormal
 	}
 	cfg.Lang = models.AvailableOrEnglish(dir, cfg.Lang)
-	engine, err := engineDir()
+	engine, err := asr.EngineDir()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -94,7 +96,7 @@ func main() {
 			log.Fatal(err)
 		}
 		a.over = newOverlay()
-		linkCommand()
+		cli.Link()
 		// Окон у приложения нет: без этого обновлённую версию сочтут неудачной.
 		mygo.Updater.ConfirmStart()
 		if mygo.Updater.Enabled() {

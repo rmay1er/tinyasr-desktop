@@ -24,7 +24,7 @@ const (
 )
 
 var (
-	langCodes = languageCodes()
+	langCodes = models.Codes()
 	langNames = models.Languages
 
 	trayIcon  = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 7.5v3M5.5 5v8M9 2.5v13M12.5 5.5v7M16 7.5v3"/></svg>`))

@@ -3,12 +3,10 @@ package main
 import (
 	"context"
 	"errors"
-	"io"
 	"log"
 	"math"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -25,9 +23,7 @@ import (
 )
 
 const (
-	computer    = "computer"
-	audioInputs = "any format ffmpeg can read (ffmpeg must be installed)."
-	monospace   = "monospace"
+	monospace = "monospace"
 
 	// Иначе при первом запуске панель закрыла бы собой вопрос системы.
 	panelAfterPermissions = true
@@ -97,9 +93,6 @@ func layerShell() bool {
 	_ = purego.Dlclose(lib)
 	return true
 }
-
-// engineFolder — папка ресурсов по пути к бинарнику.
-func engineFolder(exe string) string { return filepath.Dir(exe) }
 
 // allow заранее просит разрешение на вставку, чтобы вопрос не всплыл во время диктовки.
 func (a *app) allow() {
@@ -247,11 +240,6 @@ func (p *panel) background() s.Attr {
 	return s.Of(s.Background(color), s.Radius(16), s.BorderWidth(1), s.BorderColor(s.RGBA(255, 255, 255, 0.16)))
 }
 
-// platformCommands — команды, которые есть только в этой системе.
-var platformCommands = map[string]func(args []string, stdout io.Writer) error{"gnome-extension": extensionCommand}
-
-const platformHelp = "  gnome-extension   Add a button to the GNOME top bar\n"
-
 // recordHint — что нажимать. С сочетанием режим «по словам» работает касанием.
 func (p *panel) recordHint() string {
 	keys := p.keysLabel()
@@ -313,15 +301,6 @@ func (a *app) shortcut() {
 	ui.ButtonBase().Label(i18n.T("Изменить сочетание", "Change shortcut")).Style(keyRow).OnClick(click).Children(func() {
 		ui.Box().Style(keycap).Children(func() { ui.Text(a.panel.keysLabel).Style(s.FontSize(13)) })
 	})
-}
-
-// convert превращает path в WAV.
-func convert(path, out string) error {
-	ffmpeg := findFFmpeg()
-	if ffmpeg == "" {
-		return errors.New("ffmpeg is needed to read audio files, install the ffmpeg package")
-	}
-	return ffmpegConvert(ffmpeg, path, out)
 }
 
 // pasteTyper правит текст в поле вслед за черновиком. Wayland складывает

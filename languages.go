@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"maps"
-	"slices"
 	"strings"
 
 	"github.com/egoist/mygo"
@@ -16,12 +14,6 @@ import (
 	"tinyasr-desktop/internal/i18n"
 	"tinyasr-desktop/internal/models"
 )
-
-func languageCodes() []string {
-	codes := slices.Collect(maps.Keys(models.Languages))
-	slices.SortFunc(codes, func(a, b string) int { return strings.Compare(models.Languages[a], models.Languages[b]) })
-	return codes
-}
 
 type languageManager struct {
 	open                                         *ui.Signal[bool]

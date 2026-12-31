@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"errors"
@@ -10,13 +10,14 @@ import (
 )
 
 const (
-	command = "tinyasr"
+	// Command — имя команды.
+	Command = "tinyasr"
 	// Так кончается путь бинарника внутри приложения, где бы оно ни лежало.
 	bundleBinary = ".app/Contents/MacOS/TinyASR Desktop"
 )
 
-// linkCommand создаёт или обновляет команду tinyasr — ссылку на бинарник приложения.
-func linkCommand() {
+// Link создаёт или обновляет команду tinyasr — ссылку на бинарник приложения.
+func Link() {
 	exe, err := os.Executable()
 	if err != nil || !strings.HasSuffix(exe, bundleBinary) {
 		return // запуск не из .app: go run и тесты команду не трогают
@@ -37,7 +38,7 @@ func linkCommand() {
 func installLink(exe string, dirs []string) error {
 	var last error
 	for _, dir := range dirs {
-		path := filepath.Join(dir, command)
+		path := filepath.Join(dir, Command)
 		target, err := os.Readlink(path)
 		switch {
 		case err == nil && target == exe:
