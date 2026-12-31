@@ -20,6 +20,7 @@ const (
 	typeFlagsChanged = 12
 	typeTimeout      = 0xFFFFFFFE
 	typeUserInput    = 0xFFFFFFFF
+	fieldAutorepeat  = 8
 	fieldKeycode     = 9
 	fieldSourcePID   = 41
 	keyEscape        = 53
@@ -88,7 +89,17 @@ func New(codes []uint16) *Listener {
 func (l *Listener) Capture() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.capture, l.caught, l.held = true, nil, false
+	l.cancelHeld()
+	l.capture, l.caught = true, nil
+}
+
+// cancelHeld бросает запись, когда отпускание клавиш может не прийти. Под l.mu.
+func (l *Listener) cancelHeld() {
+	clear(l.pressed)
+	if l.held {
+		l.held = false
+		l.send(Event{Kind: Cancel})
+	}
 }
 
 // CancelCapture прерывает назначение клавиши без события.
@@ -124,6 +135,10 @@ func (l *Listener) Start() error {
 
 func (l *Listener) handle(_ uintptr, typ uint32, event, _ uintptr) uintptr {
 	if typ == typeTimeout || typ == typeUserInput {
+		// Пока перехват был выключен, клавиши могли отпустить.
+		l.mu.Lock()
+		l.cancelHeld()
+		l.mu.Unlock()
 		tapEnable(l.tap, true)
 		return event
 	}
@@ -168,6 +183,8 @@ func (l *Listener) handle(_ uintptr, typ uint32, event, _ uintptr) uintptr {
 	switch {
 	case l.capture:
 		l.collect(code, down, known)
+	case slices.Contains(l.codes, code) && typ == typeKeyDown && getField(event, fieldAutorepeat) != 0:
+		// Автоповтор зажатой F-клавиши не начинает запись заново после отмены.
 	case slices.Contains(l.codes, code):
 		all := !slices.ContainsFunc(l.codes, func(c uint16) bool { return !l.pressed[c] })
 		if down && all && !l.held {
