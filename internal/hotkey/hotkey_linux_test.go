@@ -9,7 +9,7 @@ import (
 	"tinyasr-desktop/internal/portal/portaltest"
 )
 
-// listener не переживёт свой тест: иначе он подключился бы к порталу следующего.
+// listener does not outlive its test, otherwise it would connect to the portal of the next one.
 func listener(t *testing.T) *Listener {
 	l := New(nil)
 	l.quit = make(chan struct{})
@@ -39,10 +39,10 @@ func expect[T comparable](t *testing.T, ch <-chan T, want T) {
 	select {
 	case got := <-ch:
 		if got != want {
-			t.Fatalf("получили %v, ждали %v", got, want)
+			t.Fatalf("got %v, want %v", got, want)
 		}
 	case <-time.After(5 * time.Second):
-		t.Fatalf("не дождались %v", want)
+		t.Fatalf("timed out waiting for %v", want)
 	}
 }
 
@@ -61,13 +61,13 @@ func TestHoldAndRelease(t *testing.T) {
 	expect(t, triggers, "Press <Control><Alt>space")
 	p.Do(func() {
 		if p.AppID != portal.AppID || len(p.Bound) != 1 || p.Bound[0].Props["preferred_trigger"].Value() != DefaultTrigger {
-			t.Errorf("портал получил %q, %v", p.AppID, p.Bound)
+			t.Errorf("the portal got %q, %v", p.AppID, p.Bound)
 		}
 	})
 	events := kinds(l)
-	p.Emit("Activated", "other") // чужое сочетание
+	p.Emit("Activated", "other") // a foreign shortcut
 	p.Emit("Activated", shortcutID)
-	p.Emit("Activated", shortcutID) // автоповтор
+	p.Emit("Activated", shortcutID) // auto-repeat
 	p.Emit("Deactivated", shortcutID)
 	p.Emit("Deactivated", shortcutID)
 	p.Emit("Activated", shortcutID)
@@ -76,30 +76,30 @@ func TestHoldAndRelease(t *testing.T) {
 	}
 }
 
-// GNOME молчит об отпускании, если первым подняли модификатор: только повторы кончаются.
+// GNOME does not report the release if a modifier was lifted first: only the repeats stop.
 func TestReleaseWithoutSignal(t *testing.T) {
 	p, l, _ := started(t)
 	events := kinds(l)
 	p.Emit("Activated", shortcutID)
 	expect(t, events, Down)
 	time.Sleep(300 * time.Millisecond)
-	for range 30 { // дольше, чем silence: пока держат, запись идёт
+	for range 30 { // longer than silence: the recording goes on while it is held
 		p.Emit("Activated", shortcutID)
 		time.Sleep(30 * time.Millisecond)
 	}
 	select {
 	case k := <-events:
-		t.Fatalf("запись прервалась, пока держали: %v", k)
+		t.Fatalf("the recording stopped while the keys were held: %v", k)
 	default:
 	}
 	expect(t, events, Up)
-	// Короткое нажатие: повторы начаться не успели.
+	// A short press: the repeats had no time to start.
 	p.Emit("Activated", shortcutID)
 	expect(t, events, Down)
 	expect(t, events, Up)
 }
 
-// Касание отличается от удержания, даже если об отпускании не сообщили.
+// A tap differs from a hold even if the release was not reported.
 func TestTap(t *testing.T) {
 	p, l, _ := started(t)
 	next := func(want Event) {
@@ -107,10 +107,10 @@ func TestTap(t *testing.T) {
 		select {
 		case e := <-l.Events:
 			if e.Kind != want.Kind || e.Tap != want.Tap {
-				t.Fatalf("получили %+v, ждали %+v", e, want)
+				t.Fatalf("got %+v, want %+v", e, want)
 			}
 		case <-time.After(5 * time.Second):
-			t.Fatalf("не дождались %+v", want)
+			t.Fatalf("timed out waiting for %+v", want)
 		}
 	}
 	for _, reported := range []bool{true, false} {
@@ -129,7 +129,7 @@ func TestTap(t *testing.T) {
 	next(Event{Kind: Up})
 }
 
-// Одну клавишу держат, пока не сообщат об отпускании: повторы обрывает набор текста.
+// A single key is held until its release is reported: typing text breaks off the repeats.
 func TestSingleKeyNeedsNoRepeats(t *testing.T) {
 	p, l, triggers := started(t)
 	expect(t, triggers, "Press <Control><Alt>space")
@@ -140,14 +140,14 @@ func TestSingleKeyNeedsNoRepeats(t *testing.T) {
 	expect(t, events, Down)
 	select {
 	case k := <-events:
-		t.Fatalf("запись прервалась, пока держали: %v", k)
+		t.Fatalf("the recording stopped while the key was held: %v", k)
 	case <-time.After(300*time.Millisecond + 2*silence):
 	}
 	p.Emit("Deactivated", shortcutID)
 	expect(t, events, Up)
 }
 
-// Без автоповтора пропавшее отпускание исправляет второе нажатие.
+// Without auto-repeat a second press makes up for a lost release.
 func TestPressAgainStops(t *testing.T) {
 	p := portaltest.New(t)
 	keyRepeat = func() (time.Duration, time.Duration, bool) { return 0, 0, false }
@@ -174,7 +174,7 @@ func TestTriggerChanged(t *testing.T) {
 	expect(t, triggers, "Press F9")
 }
 
-// Портал перезапустился посреди записи: её надо бросить, а клавиши вернуть.
+// The portal restarted during a recording: drop the recording and get the keys back.
 func TestPortalRestart(t *testing.T) {
 	p, l, triggers := started(t)
 	expect(t, triggers, "Press <Control><Alt>space")
@@ -193,7 +193,7 @@ func TestDenied(t *testing.T) {
 	p := portaltest.New(t)
 	p.Do(func() { p.Deny = true })
 	if err := New(nil).Start(); !errors.Is(err, portal.ErrDenied) {
-		t.Fatalf("получили %v", err)
+		t.Fatalf("got %v", err)
 	}
 }
 
@@ -201,6 +201,6 @@ func TestNoPortal(t *testing.T) {
 	p := portaltest.New(t)
 	p.Stop()
 	if err := New(nil).Start(); err == nil {
-		t.Fatal("без портала нужна ошибка")
+		t.Fatal("want an error without the portal")
 	}
 }

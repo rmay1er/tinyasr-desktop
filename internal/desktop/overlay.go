@@ -15,7 +15,7 @@ import (
 	"tinyasr-desktop/internal/i18n"
 )
 
-// «Поп»: пузырёк вверх на старте, вниз на стопе.
+// A "pop": a bubble going up at the start and down at the stop.
 var (
 	//go:embed sounds/start.wav
 	startWAV []byte
@@ -23,10 +23,10 @@ var (
 	stopWAV []byte
 )
 
-// writeSound кладёт звук в папку данных: проигрыватели играют только файлы.
+// writeSound puts a sound into the data folder: players only play files.
 func writeSound(dir, name string, data []byte) (string, error) {
 	path := filepath.Join(dir, name)
-	// При первом запуске папки ещё нет.
+	// At the first start the folder does not exist yet.
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return path, err
 	}
@@ -46,15 +46,14 @@ func play(path string) {
 }
 
 const (
-	// Окно больше капсулы: запас под тень и пружину.
-	// Окно больше капсулы на margin с каждой стороны: запас под пружину.
+	// The window is larger than the pill by margin on each side: room for the shadow and the spring.
 	margin     = 10
 	overlayH   = 44
 	pillH      = 24
-	pillW      = 80  // только волна
-	livePillW  = 320 // волна и текст
+	pillW      = 80  // only the wave
+	livePillW  = 320 // the wave and text
 	waveW      = pillW - 22
-	liveRunes  = 32 // сколько последних букв текста помещается рядом с волной
+	liveRunes  = 32 // how many last letters of the text fit next to the wave
 	overlayGap = 2
 
 	bars       = 14
@@ -62,15 +61,15 @@ const (
 	exitLength = 180 * time.Millisecond
 )
 
-// overlay — поп-овер с волной. Не берёт фокус и не ловит клики.
-// Поля ниже win меняются только на главном потоке.
+// overlay is the popover with the wave. It takes no focus and no clicks.
+// The fields below win change only on the main thread.
 type overlay struct {
 	win  *mygo.Window
 	view *waveView
-	gen  int // отменяет отложенное скрытие после нового show
+	gen  int // cancels a delayed hide after a new show
 }
 
-// newOverlay вызывается на главном потоке после запуска приложения.
+// newOverlay is called on the main thread after the app has started.
 func newOverlay() *overlay {
 	o := &overlay{view: newWaveView()}
 	o.win = mygo.NewWindow(mygo.WindowOptions{
@@ -88,8 +87,8 @@ func newOverlay() *overlay {
 	return o
 }
 
-// show показывает поп-овер.
-// level возвращает громкость микрофона от 0 до 1; live оставляет место под текст.
+// show displays the popover.
+// level returns the microphone volume from 0 to 1; live leaves room for text.
 func (o *overlay) show(level func() float32, live bool) {
 	width := overlayWidth(live)
 	x, y := overlayPosition(width)
@@ -99,7 +98,7 @@ func (o *overlay) show(level func() float32, live bool) {
 		o.view.reset(level, live)
 		o.win.SetBounds(mygo.Rectangle{X: x, Y: y, Width: width, Height: overlayH})
 		o.win.ShowInactive()
-		// Капсула появляется кадром позже окна, иначе анимации входа не будет.
+		// The pill appears a frame later than the window, otherwise there is no entrance animation.
 		time.AfterFunc(20*time.Millisecond, func() {
 			mygo.RunOnMain(func() {
 				if o.gen == gen {
@@ -110,7 +109,7 @@ func (o *overlay) show(level func() float32, live bool) {
 	})
 }
 
-// text показывает конец чернового текста.
+// text shows the end of the draft.
 func (o *overlay) text(text string) {
 	if r := []rune(text); len(r) > liveRunes {
 		text = "…" + string(r[len(r)-liveRunes:])
@@ -122,7 +121,7 @@ func (o *overlay) text(text string) {
 	})
 }
 
-// busy меняет волну на бегущие точки: идёт распознавание.
+// busy turns the wave into running dots: recognition is in progress.
 func (o *overlay) busy() {
 	mygo.RunOnMain(func() { o.view.busy = true })
 }
@@ -142,7 +141,7 @@ func (o *overlay) hide() {
 	})
 }
 
-// waveView — содержимое окна: капсула и то, что в ней нарисовано.
+// waveView is the content of the window: the pill and what is drawn in it.
 type waveView struct {
 	visible *ui.Signal[bool]
 	live    *ui.Signal[bool]
@@ -151,8 +150,8 @@ type waveView struct {
 	level   func() float32
 	history [bars]float32
 	current float32
-	since   time.Duration // с последнего сдвига волны
-	phase   float64       // секунды, для точек
+	since   time.Duration // since the last shift of the wave
+	phase   float64       // seconds, for the dots
 }
 
 func newWaveView() *waveView {
@@ -167,7 +166,7 @@ func (v *waveView) reset(level func() float32, live bool) {
 }
 
 func (v *waveView) build() {
-	// Без этого окно заливается фоном темы, и под капсулой видна подложка.
+	// Without this the window is filled with the theme background, which shows under the pill.
 	ui.Current().Root().Style(s.Background(s.Transparent))
 
 	var canvas ui.Element
@@ -215,7 +214,7 @@ func (v *waveView) tick(delta time.Duration) {
 	if v.busy || v.level == nil {
 		return
 	}
-	// Сглаживание: быстро вверх, медленнее вниз.
+	// Smoothing: fast up, slower down.
 	target, k := v.level(), float32(0.15)
 	if target > v.current {
 		k = 0.5
@@ -242,7 +241,7 @@ func (v *waveView) draw(p *ui.Painter, r ui.Rect) {
 	for i, level := range v.history {
 		h := barW + level*(r.H-barW)
 		bar := ui.Rect{X: r.X + float32(i)*step, Y: midY - h/2, W: barW, H: h}
-		// Старые столбики бледнее.
+		// Older bars are paler.
 		p.Fill(bar, s.RGBA(100, 210, 255, 0.3+0.7*float32(i)/(bars-1)), barW/2)
 	}
 }

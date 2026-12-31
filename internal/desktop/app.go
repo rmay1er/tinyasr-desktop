@@ -1,4 +1,4 @@
-// Package desktop — приложение в трее: значок, панель, волна и меню.
+// Package desktop is the tray app: the icon, the panel, the wave and the menu.
 package desktop
 
 import (
@@ -39,7 +39,7 @@ type app struct {
 	panel *panel
 }
 
-// Run запускает приложение и ждёт выхода из него.
+// Run starts the app and waits until it quits.
 func Run() {
 	dir, err := config.Dir()
 	if err != nil {
@@ -47,7 +47,7 @@ func Run() {
 	}
 	cfg, err := config.Load(dir)
 	if err != nil {
-		log.Print("config.json не прочитан, беру настройки по умолчанию: ", err)
+		log.Print("config.json was not read, using the default settings: ", err)
 	}
 	if !slices.Contains(modeCodes, cfg.Mode) {
 		cfg.Mode = config.ModeNormal
@@ -64,7 +64,7 @@ func Run() {
 		return
 	}
 
-	// Звуки записываются при каждом запуске: нет файла, значит запуск первый.
+	// The sounds are written at every start: no file means that this is the first one.
 	_, err = os.Stat(filepath.Join(dir, "start.wav"))
 	firstRun := errors.Is(err, fs.ErrNotExist)
 
@@ -86,7 +86,7 @@ func Run() {
 		}
 		a.over = newOverlay()
 		cli.Link()
-		// Окон у приложения нет: без этого обновлённую версию сочтут неудачной.
+		// The app has no windows: without this an updated version would count as failed.
 		mygo.Updater.ConfirmStart()
 		if mygo.Updater.Enabled() {
 			go autoUpdate(&a.autoUpdates, func(v string) {
@@ -94,10 +94,10 @@ func Run() {
 			})
 		}
 		go a.listen(firstRun)
-		// Клик по приложению, которое уже запущено: без этого ничего не видно.
+		// A click on the app that is already running: without this nothing would show up.
 		mygo.App.OnActivate(func(bool) { a.showPanel() })
 		if firstRun && !panelAfterPermissions {
-			// Значку в строке меню нужно мгновение, чтобы встать на место.
+			// The menu bar icon needs a moment to get into place.
 			time.AfterFunc(time.Second, func() { mygo.RunOnMain(a.showPanel) })
 		}
 	})
@@ -106,7 +106,7 @@ func Run() {
 	}
 }
 
-// listen ждёт разрешений и начинает следить за клавишами.
+// listen waits for the permissions and starts watching the keys.
 func (a *app) listen(firstRun bool) {
 	// Before the permissions: settings changed while waiting must be saved too.
 	go a.dictate.Run()
@@ -133,17 +133,17 @@ func (a *app) buildTray() error {
 	return nil
 }
 
-// menuItems — общие пункты меню значка. Автообновления здесь, а не в панели:
-// их меняют один раз.
+// menuItems returns the common items of the icon menu. Automatic updates are here
+// and not in the panel, because they are changed once.
 func (a *app) menuItems() []*mygo.MenuItem {
 	var items []*mygo.MenuItem
-	// Пакеты .deb и .rpm сами не обновляются.
+	// The .deb and .rpm packages do not update themselves.
 	if mygo.Updater.Enabled() {
 		items = append(items,
 			a.autoUpdatesItem(i18n.T("Автообновление", "Automatic updates")),
 			&mygo.MenuItem{Label: i18n.T("Проверить обновления", "Check for updates"), Click: func(*mygo.MenuItem, *mygo.Window) {
 				mygo.RunOnMain(func() {
-					a.showPanel() // ответ виден в панели
+					a.showPanel() // the answer shows up in the panel
 					a.panel.checkNow()
 				})
 			}},

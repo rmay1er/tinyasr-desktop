@@ -1,5 +1,5 @@
-// Package dictation ведёт запись: клавиши, микрофон, движок, вставка текста.
-// Об интерфейсе знает только через View.
+// Package dictation runs a recording: the keys, the microphone, the engine, inserting the text.
+// It knows about the interface only through View.
 package dictation
 
 import (
@@ -15,16 +15,16 @@ import (
 )
 
 const (
-	// Нажатия короче — случайные.
+	// Shorter presses are accidental.
 	minHold = 300 * time.Millisecond
-	// Звук и поп-овер с задержкой, чтобы не срабатывать на шорткатах с той же клавишей.
+	// The sound and the popover are delayed, so that shortcuts with the same key do not trigger them.
 	feedbackDelay = 150 * time.Millisecond
 	// The engine works while the user speaks, so after the recording it needs at
 	// most about as long again. This is added on top; later it counts as stuck.
 	engineLimit = 20 * time.Second
 )
 
-// State — чем занято приложение.
+// State is what the app is doing.
 type State int
 
 const (
@@ -37,25 +37,25 @@ func (s State) String() string {
 	return [...]string{Idle: "idle", Recording: "recording", Warning: "warning"}[s]
 }
 
-// View показывает ход записи. Методы вызываются не с главного потока.
+// View shows the progress of a recording. The methods are not called on the main thread.
 type View interface {
-	// Status меняет состояние; message пусто, когда всё в порядке.
+	// Status changes the state; message is empty when everything is fine.
 	Status(state State, message string)
-	// Started: запись идёт. level — громкость от 0 до 1, live — будет черновик.
+	// Started: the recording is on. level is the volume from 0 to 1, live means that drafts will come.
 	Started(level func() float32, live bool)
 	Draft(text string)
-	// Recognizing: микрофон закрыт, идёт распознавание.
+	// Recognizing: the microphone is closed, recognition is in progress.
 	Recognizing()
-	// Hide убирает всё, что показали Started и Recognizing.
+	// Hide removes everything that Started and Recognizing have shown.
 	Hide()
-	// Recognized получает готовый текст до вставки.
+	// Recognized gets the finished text before it is inserted.
 	Recognized(text string)
 	KeysCaptured(codes []uint16)
 }
 
-// Service владеет записью и настройками.
+// Service owns the recording and the settings.
 type Service struct {
-	engine  string // папка с движком внутри приложения
+	engine  string // the folder with the engine inside the app
 	dir     string
 	cfg     config.Config
 	keys    *hotkey.Listener
@@ -67,32 +67,32 @@ func New(engine, dir string, cfg config.Config, keys *hotkey.Listener, view View
 	return &Service{engine: engine, dir: dir, cfg: cfg, keys: keys, view: view, changes: make(chan func(*config.Config), 1)}
 }
 
-// Change меняет настройки и сохраняет их. Не ждёт, вызывать можно с любого потока.
+// Change changes the settings and saves them. It does not wait and may be called from any thread.
 func (s *Service) Change(change func(*config.Config)) {
 	go func() { s.changes <- change }()
 }
 
-// wordTyper держит в активном поле текущий черновик.
+// wordTyper keeps the current draft in the active field.
 type wordTyper interface {
-	draft(text string)         // новый черновик, из другой горутины
-	start()                    // клавиши отпущены: можно печатать
-	pause()                    // клавиши снова зажаты: печатать нельзя
-	finish(final string) error // запись кончилась, final — чистовой текст
-	stop()                     // бросает набор
+	draft(text string)         // a new draft, from another goroutine
+	start()                    // the keys are released: typing is allowed
+	pause()                    // the keys are held again: no typing
+	finish(final string) error // the recording is over, final is the final text
+	stop()                     // abandons typing
 }
 
 type take struct {
 	session *asr.Session
 	rec     *recorder.Recording
 	started time.Time
-	shown   bool      // звук и поп-овер уже показаны
-	mode    string    // режим на момент начала записи
-	typer   wordTyper // режим «по словам», иначе nil
-	tapped  bool      // начато касанием, а не удержанием
-	free    bool      // клавиши уже отпущены, а запись идёт до следующего нажатия
+	shown   bool      // the sound and the popover have been shown
+	mode    string    // the mode when the recording started
+	typer   wordTyper // the "By word" mode, otherwise nil
+	tapped  bool      // started by a tap, not by holding
+	free    bool      // the keys are released, but the recording goes on until the next press
 }
 
-// Run — единственная горутина, владеющая состоянием записи и настройками.
+// Run is the only goroutine that owns the state of the recording and the settings.
 func (s *Service) Run() {
 	var cur *take
 	var feedback <-chan time.Time
@@ -121,7 +121,7 @@ func (s *Service) Run() {
 					feedback = time.After(feedbackDelay)
 				}
 			case e.Kind == hotkey.Down && cur.free:
-				// Останавливаем, когда отпустят: с зажатыми клавишами не допечатать.
+				// Stop on release: the rest cannot be typed while the keys are held.
 				cur.free = false
 				cur.typer.pause()
 			case e.Kind == hotkey.Up && cur != nil && e.Tap && cur.typer != nil && !cur.tapped:
@@ -194,7 +194,7 @@ func (s *Service) finish(t *take) {
 		return
 	}
 	s.view.Status(Idle, "")
-	// После остановки микрофона, чтобы звук не попал в запись.
+	// After the microphone has stopped, so that the sound does not get into the recording.
 	if t.shown {
 		s.view.Recognizing()
 	}
@@ -217,13 +217,13 @@ func (s *Service) finish(t *take) {
 	} else if t.typer != nil {
 		t.typer.stop()
 	}
-	// Прячем до вставки: она ещё полсекунды ждёт, чтобы вернуть буфер.
+	// Hide before inserting: that takes another half a second to restore the clipboard.
 	s.view.Hide()
 	if err != nil {
 		s.fail(err)
 		return
 	}
-	// В режиме «по словам» текст уже в поле.
+	// In the "By word" mode the text is already in the field.
 	if t.mode != config.ModeWords && text != "" {
 		if err := s.insert(text, released); err != nil {
 			s.fail(err)

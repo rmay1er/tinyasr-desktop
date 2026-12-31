@@ -8,7 +8,7 @@ import (
 	"tinyasr-desktop/internal/portal/portaltest"
 )
 
-// setup подменяет буфер обмена и активное приложение.
+// setup replaces the clipboard and the active app.
 func setup(t *testing.T, clip, app string) (*portaltest.Portal, *[]string) {
 	t.Helper()
 	p := portaltest.New(t)
@@ -32,11 +32,11 @@ func TestKeys(t *testing.T) {
 		name, keys, app string
 		want            []portaltest.Key
 	}{
-		{"обычное приложение", KeysAuto, "Firefox", ctrlV},
-		{"терминал", KeysAuto, "ptyxis", ctrlShiftV},
-		{"приложение неизвестно", KeysAuto, "", ctrlV},
-		{"всегда Ctrl+V", KeysPlain, "ptyxis", ctrlV},
-		{"всегда Ctrl+Shift+V", KeysShift, "Firefox", ctrlShiftV},
+		{"a normal app", KeysAuto, "Firefox", ctrlV},
+		{"a terminal", KeysAuto, "ptyxis", ctrlShiftV},
+		{"an unknown app", KeysAuto, "", ctrlV},
+		{"always Ctrl+V", KeysPlain, "ptyxis", ctrlV},
+		{"always Ctrl+Shift+V", KeysShift, "Firefox", ctrlShiftV},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p, written := setup(t, "старое", c.app)
@@ -45,23 +45,23 @@ func TestKeys(t *testing.T) {
 			}
 			p.Do(func() {
 				if !slices.Equal(p.Keys, c.want) {
-					t.Errorf("клавиши %v, ждали %v", p.Keys, c.want)
+					t.Errorf("keys %v, want %v", p.Keys, c.want)
 				}
 				if len(p.Closed) != 1 {
-					t.Errorf("сеанс ввода не закрыт: %v", p.Closed)
+					t.Errorf("the input session is not closed: %v", p.Closed)
 				}
 			})
 			if !slices.Equal(*written, []string{"привет", "старое"}) {
-				t.Errorf("буфер: %q", *written)
+				t.Errorf("clipboard: %q", *written)
 			}
 		})
 	}
 }
 
-// Разрешение спрашивают один раз: дальше каждый сеанс предъявляет токен прошлого.
+// The permission is asked for once: then every session presents the token of the previous one.
 func TestPermissionIsRemembered(t *testing.T) {
 	p, _ := setup(t, "", "")
-	for range 2 { // второй раз спрашивать нечего
+	for range 2 { // the second time there is nothing to ask
 		if err := Prepare(context.Background()); err != nil {
 			t.Fatal(err)
 		}
@@ -73,12 +73,12 @@ func TestPermissionIsRemembered(t *testing.T) {
 	}
 	p.Do(func() {
 		if want := []string{"", "token-1", "token-2"}; !slices.Equal(p.Tokens, want) {
-			t.Errorf("токены %q, ждали %q", p.Tokens, want)
+			t.Errorf("tokens %q, want %q", p.Tokens, want)
 		}
 	})
 }
 
-// Редактор стирает только разошедшийся хвост и вставляет только новое.
+// The editor erases only the tail that differs and pastes only what is new.
 func TestEditor(t *testing.T) {
 	p, written := setup(t, "старое", "Firefox")
 	e, err := Edit(KeysAuto)
@@ -97,18 +97,18 @@ func TestEditor(t *testing.T) {
 	want := slices.Concat(ctrlV, slices.Repeat(backspace, 4), ctrlV)
 	p.Do(func() {
 		if !slices.Equal(p.Keys, want) {
-			t.Errorf("клавиши %v, ждали %v", p.Keys, want)
+			t.Errorf("keys %v, want %v", p.Keys, want)
 		}
 		if len(p.Closed) != 1 {
-			t.Errorf("сеанс ввода не закрыт: %v", p.Closed)
+			t.Errorf("the input session is not closed: %v", p.Closed)
 		}
 	})
 	if !slices.Equal(*written, []string{"привет мир", ", мир", "старое"}) {
-		t.Errorf("буфер: %q", *written)
+		t.Errorf("clipboard: %q", *written)
 	}
 }
 
-// В чужом окне ничего не стираем и не вставляем.
+// Nothing is erased or pasted in another window.
 func TestEditorStopsInAnotherApp(t *testing.T) {
 	p, _ := setup(t, "", "Firefox")
 	e, err := Edit(KeysAuto)
@@ -121,11 +121,11 @@ func TestEditorStopsInAnotherApp(t *testing.T) {
 	}
 	currentApp = func() string { return "ptyxis" }
 	if err := e.Set("два"); err != ErrMoved {
-		t.Errorf("получили %v", err)
+		t.Errorf("got %v", err)
 	}
 	p.Do(func() {
 		if !slices.Equal(p.Keys, ctrlV) {
-			t.Errorf("лишние клавиши: %v", p.Keys)
+			t.Errorf("unexpected keys: %v", p.Keys)
 		}
 	})
 }
@@ -134,10 +134,10 @@ func TestDeniedKeepsText(t *testing.T) {
 	p, written := setup(t, "старое", "")
 	p.Do(func() { p.Deny = true })
 	if err := Text("привет", KeysPlain); err == nil {
-		t.Fatal("нужна ошибка")
+		t.Fatal("want an error")
 	}
 	if !slices.Equal(*written, []string{"привет"}) {
-		t.Errorf("текст должен остаться в буфере: %q", *written)
+		t.Errorf("the text must stay in the clipboard: %q", *written)
 	}
 }
 

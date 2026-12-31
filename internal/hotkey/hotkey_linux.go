@@ -19,49 +19,49 @@ import (
 
 const (
 	shortcutID = "record"
-	// DefaultTrigger предлагается системе, окончательно клавиши выбирает пользователь.
+	// DefaultTrigger is suggested to the system, the user makes the final choice of keys.
 	DefaultTrigger = "LOGO+ALT+space"
 
-	// Столько без повторов значит, что клавиши отпустили.
+	// No repeats for this long means that the keys were released.
 	silence = 400 * time.Millisecond
-	// Новое нажатие спустя столько — не автоповтор, а попытка остановить запись.
+	// A new press after this long is not auto-repeat but an attempt to stop the recording.
 	pressAgain = 1500 * time.Millisecond
-	// Нажатие короче — касание, а не удержание.
+	// A shorter press is a tap, not a hold.
 	tap = 450 * time.Millisecond
 )
 
-// Listener через портал GlobalShortcuts сообщает о нажатиях в канал Events.
-// Клавиши назначает и хранит сама система, поэтому кодов здесь нет.
+// Listener uses the GlobalShortcuts portal to report presses to the Events channel.
+// The system itself assigns and stores the keys, so there are no codes here.
 type Listener struct {
 	Events chan Event
-	// OnTrigger получает сочетание так, как его называет система. Пустая
-	// строка — клавиши не назначены. Вызывается из другой горутины.
+	// OnTrigger gets the shortcut as the system calls it. An empty string means that no
+	// keys are assigned. It is called from another goroutine.
 	OnTrigger func(string)
 
 	mu      sync.Mutex
 	conn    *portal.Conn
-	single  bool // одна клавиша без модификаторов
+	single  bool // a single key without modifiers
 	session dbus.ObjectPath
-	retry   time.Duration // пауза перед первой попыткой переподключиться
-	quit    chan struct{} // только в тестах: закрыт, когда следить больше не надо
+	retry   time.Duration // the pause before the first attempt to reconnect
+	quit    chan struct{} // only in tests: closed when watching is no longer needed
 
-	// Ниже — только для горутины watch.
+	// The fields below are only for the watch goroutine.
 	held     bool
-	since    time.Time   // когда нажали
-	last     time.Time   // последнее нажатие или повтор
-	released *time.Timer // сработает, если повторы прекратятся
+	since    time.Time   // when it was pressed
+	last     time.Time   // the last press or repeat
+	released *time.Timer // fires if the repeats stop
 
-	delay, interval time.Duration // автоповтор
+	delay, interval time.Duration // auto-repeat
 	repeats         bool
 }
 
-// New: коды клавиш бывают только на macOS.
+// New: key codes exist only on macOS.
 func New([]uint16) *Listener {
 	return &Listener{Events: make(chan Event, 16), OnTrigger: func(string) {}, retry: time.Second}
 }
 
-// Start просит систему назначить сочетание и следит за ним. Первый раз система
-// спрашивает пользователя, поэтому вызов может длиться долго.
+// Start asks the system to assign a shortcut and watches it. The first time the system
+// asks the user, so the call may take long.
 func (l *Listener) Start() error {
 	signals, err := l.bind()
 	if err != nil {
@@ -114,7 +114,7 @@ func (l *Listener) bind() (<-chan *dbus.Signal, error) {
 	return signals, nil
 }
 
-// triggerOf достаёт из a(sa{sv}) название нашего сочетания.
+// triggerOf takes the name of our shortcut from a(sa{sv}).
 func triggerOf(list dbus.Variant) (trigger string, ok bool) {
 	var shortcuts []struct {
 		ID    string
@@ -135,7 +135,7 @@ func triggerOf(list dbus.Variant) (trigger string, ok bool) {
 func (l *Listener) watch(signals <-chan *dbus.Signal) {
 	for {
 		l.follow(signals)
-		// Отпускания уже не будет: запись не должна идти вечно.
+		// There will be no release any more: the recording must not go on forever.
 		if l.held {
 			l.held = false
 			l.send(Event{Kind: Cancel})
@@ -152,12 +152,12 @@ func (l *Listener) watch(signals <-chan *dbus.Signal) {
 				signals = next
 				break
 			}
-			log.Print("глобальные клавиши: ", err)
+			log.Print("global shortcuts: ", err)
 		}
 	}
 }
 
-// follow разбирает сигналы, пока жив сеанс.
+// follow handles the signals while the session is alive.
 func (l *Listener) follow(signals <-chan *dbus.Signal) {
 	for {
 		var released <-chan time.Time
@@ -176,7 +176,7 @@ func (l *Listener) follow(signals <-chan *dbus.Signal) {
 	}
 }
 
-// Single: назначена одна клавиша без модификаторов.
+// Single: a single key without modifiers is assigned.
 func (l *Listener) Single() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -197,14 +197,14 @@ func (l *Listener) release() {
 	}
 	if l.held {
 		l.held = false
-		// О касании узнаём и с опозданием: повторов не было ни одного.
+		// A tap may also be reported late: there was not a single repeat.
 		l.send(Event{Kind: Up, Tap: l.last.Equal(l.since) && (l.repeats || time.Since(l.since) < tap)})
 	}
 }
 
-// pressed обрабатывает нажатие и его автоповторы. GNOME сообщает об отпускании,
-// только если первой подняли основную клавишу, а не модификатор. Зато, пока
-// держат всё сочетание, он повторяет нажатие: повторы кончились — отпустили.
+// pressed handles a press and its auto-repeats. GNOME reports the release only if the
+// main key was lifted first, not a modifier. But while the whole shortcut is held, it
+// repeats the press: no more repeats means that it was released.
 func (l *Listener) pressed() {
 	now := time.Now()
 	since := now.Sub(l.last)
@@ -220,8 +220,8 @@ func (l *Listener) pressed() {
 		l.send(Event{Kind: Down})
 		wait = delay + silence
 	}
-	// Об отпускании одной клавиши GNOME сообщает всегда, а повторы обрывает набор
-	// текста во время записи: по ним запись остановилась бы на первых же словах.
+	// GNOME always reports the release of a single key, while typing text during the recording
+	// breaks off the repeats: going by them, the recording would stop at the very first words.
 	l.mu.Lock()
 	single := l.single
 	l.mu.Unlock()
@@ -235,8 +235,8 @@ func (l *Listener) pressed() {
 	}
 }
 
-// keyRepeat — настройки автоповтора GNOME. ok=false, если на повторы нельзя
-// полагаться. Подменяется в тестах.
+// keyRepeat returns the auto-repeat settings of GNOME. ok=false if repeats cannot be
+// relied on. Replaced in tests.
 var keyRepeat = gnomeKeyRepeat
 
 func gnomeKeyRepeat() (delay, interval time.Duration, ok bool) {
@@ -273,10 +273,10 @@ func (l *Listener) handle(s *dbus.Signal) {
 	}
 }
 
-// send ждёт место в канале: потерянное отпускание оставило бы запись включённой.
+// send waits for room in the channel: a lost release would leave the recording on.
 func (l *Listener) send(e Event) { l.Events <- e }
 
-// Configure открывает системные настройки, где меняется сочетание.
+// Configure opens the system settings where the shortcut can be changed.
 func (l *Listener) Configure() error {
 	l.mu.Lock()
 	c, session := l.conn, l.session

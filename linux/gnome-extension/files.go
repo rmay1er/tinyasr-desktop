@@ -1,4 +1,4 @@
-// Package gnomeextension — файлы дополнения для GNOME Shell, вшитые в приложение.
+// Package gnomeextension holds the files of the GNOME Shell extension, embedded into the app.
 package gnomeextension
 
 import "embed"

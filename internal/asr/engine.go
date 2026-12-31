@@ -6,13 +6,13 @@ import (
 	"path/filepath"
 )
 
-// EngineDir — папка с tasr-bin и models внутри приложения.
+// EngineDir returns the folder inside the app with tasr-bin and models.
 func EngineDir() (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return "", err
 	}
-	// Команда tinyasr — ссылка, ресурсы ищем рядом с настоящим бинарником.
+	// The tinyasr command is a link, the resources are next to the real binary.
 	if exe, err = filepath.EvalSymlinks(exe); err != nil {
 		return "", err
 	}

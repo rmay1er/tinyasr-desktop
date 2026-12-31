@@ -1,4 +1,4 @@
-// Package cli — команда tinyasr: расшифровка файлов без запуска приложения.
+// Package cli is the tinyasr command: transcribes files without starting the app.
 package cli
 
 import (
@@ -28,12 +28,12 @@ const (
 	sampleRate = 16000
 )
 
-// usageError — ошибка в аргументах: код выхода 2.
+// usageError is an error in the arguments: exit code 2.
 type usageError struct{ msg string }
 
 func (e usageError) Error() string { return e.msg }
 
-// cliName — как вызвать эту программу из терминала.
+// cliName returns how to call this program from a terminal.
 func cliName() string {
 	if filepath.Base(os.Args[0]) == Command {
 		return Command
@@ -86,7 +86,7 @@ Examples:
 `, cliName(), audioInputs)
 }
 
-// Run выполняет команду и возвращает код выхода.
+// Run executes the command and returns the exit code.
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var err error
 	switch args[0] {
@@ -126,7 +126,7 @@ func transcribeCommand(args []string, stdin io.Reader, stdout io.Writer) error {
 	fs.SetOutput(io.Discard)
 	lang := fs.String("lang", cfg.Lang, "")
 	asJSON := fs.Bool("json", false, "")
-	// flag останавливается на первом не-флаге, а флаги часто пишут после файла.
+	// flag stops at the first non-flag, but flags are often written after the file.
 	var files []string
 	for {
 		if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
@@ -187,7 +187,7 @@ func transcribeCommand(args []string, stdin io.Reader, stdout io.Writer) error {
 	}{text, *lang, math.Round(float64(len(samples))/sampleRate*100) / 100, words})
 }
 
-// decode читает файл (или stdin при "-") в 16 кГц моно.
+// decode reads a file (or stdin for "-") as 16 kHz mono.
 func decode(path string, stdin io.Reader) ([]float32, error) {
 	tmp, err := os.MkdirTemp("", "tinyasr-")
 	if err != nil {
@@ -210,7 +210,7 @@ func decode(path string, stdin io.Reader) ([]float32, error) {
 	} else if info.IsDir() {
 		return nil, fmt.Errorf("%s is a directory, pass an audio file", path)
 	} else if path, err = filepath.Abs(path); err != nil {
-		// Имя, начинающееся с "-", конвертер принял бы за флаг.
+		// The converter would take a name starting with "-" for a flag.
 		return nil, err
 	}
 
@@ -233,7 +233,7 @@ func ffmpegConvert(ffmpeg, path, out string) error {
 	return nil
 }
 
-// findFFmpeg ищет и в папках Homebrew: у приложений из GUI короткий PATH.
+// findFFmpeg also looks in the Homebrew folders: GUI apps have a short PATH.
 func findFFmpeg() string {
 	for _, name := range []string{"ffmpeg", "/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"} {
 		if p, err := exec.LookPath(name); err == nil {
@@ -243,7 +243,7 @@ func findFFmpeg() string {
 	return ""
 }
 
-// wavSamples достаёт float32 из блока data.
+// wavSamples takes float32 samples from the data chunk.
 func wavSamples(wav []byte) ([]float32, error) {
 	for off := 12; off+8 <= len(wav); {
 		size := int(binary.LittleEndian.Uint32(wav[off+4:]))

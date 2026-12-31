@@ -8,12 +8,12 @@ import (
 	"testing"
 )
 
-// Дополнение ставится, не трогая остальные, и убирается.
+// The extension is installed and removed without touching the others.
 func TestExtensionCommand(t *testing.T) {
 	if _, err := exec.LookPath("gsettings"); err != nil || exec.Command("gsettings", "get", "org.gnome.shell", "enabled-extensions").Run() != nil {
-		t.Skip("нужны настройки GNOME")
+		t.Skip("GNOME settings are required")
 	}
-	// Своя папка настроек: настоящие не меняются.
+	// A separate settings folder: the real ones stay as they are.
 	home := t.TempDir()
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
@@ -28,13 +28,13 @@ func TestExtensionCommand(t *testing.T) {
 	if err := exec.Command("gsettings", "set", "org.gnome.shell", "enabled-extensions", "['other@x']").Run(); err != nil {
 		t.Fatal(err)
 	}
-	for range 2 { // второй раз — обновление
+	for range 2 { // the second time is an update
 		if err := extensionCommand([]string{"install"}, &strings.Builder{}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if got := enabled(); got != "['other@x', '"+extensionID+"']" {
-		t.Errorf("включены %s", got)
+		t.Errorf("enabled: %s", got)
 	}
 	dir, _ := extensionDir()
 	if _, err := os.Stat(filepath.Join(dir, "extension.js")); err != nil {
@@ -44,9 +44,9 @@ func TestExtensionCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := enabled(); got != "['other@x']" {
-		t.Errorf("включены %s", got)
+		t.Errorf("enabled: %s", got)
 	}
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
-		t.Errorf("папка осталась: %v", err)
+		t.Errorf("the folder is still there: %v", err)
 	}
 }

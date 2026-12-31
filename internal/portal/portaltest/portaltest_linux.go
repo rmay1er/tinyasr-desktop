@@ -1,5 +1,5 @@
-// Package portaltest — поддельный портал на отдельной шине D-Bus: тесты не
-// трогают настоящий рабочий стол.
+// Package portaltest is a fake portal on a separate D-Bus bus: tests do not
+// touch the real desktop.
 package portaltest
 
 import (
@@ -24,45 +24,45 @@ const (
 
 type options = portal.Options
 
-// Key — нажатие (State 1) или отпускание (State 0).
+// Key is a press (State 1) or a release (State 0).
 type Key struct {
 	Sym   int32
 	State uint32
 }
 
-// Shortcut — сочетание, как его передают порталу.
+// Shortcut is a shortcut as it is passed to the portal.
 type Shortcut struct {
 	ID    string
 	Props options
 }
 
-// Portal записывает, что у него просили. Поля меняются через Set.
+// Portal records what it was asked for. The fields are changed through Set.
 type Portal struct {
 	mu   sync.Mutex
 	bus  *dbus.Conn
 	t    *testing.T
 	next int
 
-	Deny    bool   // пользователь отклоняет запросы
-	Trigger string // какие клавиши «назначил» пользователь
+	Deny    bool   // the user declines requests
+	Trigger string // which keys the user has "assigned"
 
 	AppID    string
 	Keys     []Key
-	Tokens   []string // с какими токенами открывали ввод
+	Tokens   []string // the tokens that input was opened with
 	Bound    []Shortcut
 	Sessions []dbus.ObjectPath
 	Closed   []dbus.ObjectPath
 	issued   int
 }
 
-// New запускает шину и портал на ней и направляет туда этот процесс.
+// New starts a bus with a portal on it and points this process to it.
 func New(t *testing.T) *Portal {
 	t.Helper()
 	bin, err := exec.LookPath("dbus-daemon")
 	if err != nil {
-		t.Skip("нужен dbus-daemon")
+		t.Skip("dbus-daemon is required")
 	}
-	// Не t.TempDir: в адресе шины нельзя писать кириллицу из имени теста.
+	// Not t.TempDir: the bus address does not allow non-ASCII letters from a test name.
 	dir, err := os.MkdirTemp("", "portal")
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func New(t *testing.T) *Portal {
 	return p
 }
 
-// Serve поднимает портал, в том числе снова после Stop.
+// Serve brings the portal up, also again after Stop.
 func (p *Portal) Serve() {
 	bus, err := dbus.ConnectSessionBus()
 	if err != nil {
@@ -116,24 +116,24 @@ func (p *Portal) Serve() {
 	}
 }
 
-// Stop роняет портал, как при его перезапуске.
+// Stop takes the portal down, as when it restarts.
 func (p *Portal) Stop() { _ = p.bus.Close() }
 
-// Do читает и меняет поля под замком.
+// Do reads and changes the fields under the lock.
 func (p *Portal) Do(f func()) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	f()
 }
 
-// Emit шлёт сигнал GlobalShortcuts о сочетании id в последнем сеансе.
+// Emit sends a GlobalShortcuts signal about the shortcut id in the last session.
 func (p *Portal) Emit(signal, id string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	_ = p.bus.Emit(path, portal.GlobalShortcuts+"."+signal, p.Sessions[len(p.Sessions)-1], id, uint64(0), options{})
 }
 
-// Rebind меняет клавиши, как это сделал бы пользователь в настройках.
+// Rebind changes the keys as the user would do in the settings.
 func (p *Portal) Rebind(trigger string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -146,7 +146,7 @@ func (p *Portal) register(id string, _ options) *dbus.Error {
 	return nil
 }
 
-// respond отвечает сигналом, как настоящий портал. Вызывается под замком.
+// respond answers with a signal, like the real portal. Called under the lock.
 func (p *Portal) respond(sender dbus.Sender, opts options, results options) (dbus.ObjectPath, *dbus.Error) {
 	token, _ := opts["handle_token"].Value().(string)
 	who := strings.ReplaceAll(strings.TrimPrefix(string(sender), ":"), ".", "_")
@@ -174,7 +174,7 @@ func (p *Portal) createSession(sender dbus.Sender, opts options) (dbus.ObjectPat
 	}
 	_ = p.bus.ExportMethodTable(map[string]any{"Close": closeSession}, session, "org.freedesktop.portal.Session")
 	deny := p.Deny
-	p.Deny = false // отказ возможен только в окне с вопросом
+	p.Deny = false // declining is possible only in a dialog with a question
 	defer func() { p.Deny = deny }()
 	return p.respond(sender, opts, options{"session_handle": dbus.MakeVariant(string(session))})
 }

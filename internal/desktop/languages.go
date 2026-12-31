@@ -158,7 +158,7 @@ func (a *app) languageView() {
 	})
 }
 
-// languageRow — одна строка на язык: щелчок по названию выбирает установленный.
+// languageRow is one row per language: a click on the name selects an installed one.
 func (a *app) languageRow(code string) {
 	p := a.panel
 	m := &p.languages

@@ -8,7 +8,7 @@ func TestDefaultLang(t *testing.T) {
 		t.Setenv("LC_MESSAGES", "")
 		t.Setenv("LANG", locale)
 		if got := DefaultLang(); got != want {
-			t.Errorf("%q: %q, ждали %q", locale, got, want)
+			t.Errorf("%q: %q, want %q", locale, got, want)
 		}
 	}
 }

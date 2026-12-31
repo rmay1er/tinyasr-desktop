@@ -11,23 +11,23 @@ import (
 	"tinyasr-desktop/internal/paste"
 )
 
-// Столько после отпускания сочетания ждём, пока поднимут все его клавиши:
-// с зажатым Alt вставка стала бы другим шорткатом.
+// How long to wait after the release until all keys of the shortcut are up:
+// with Alt held, pasting would become a different shortcut.
 const releaseDelay = 350 * time.Millisecond
 
-// insert вставляет распознанный текст в активное поле.
+// insert puts the recognized text into the active field.
 func (s *Service) insert(text string, released time.Time) error {
 	time.Sleep(time.Until(released.Add(releaseDelay)))
 	return paste.Text(text, s.cfg.Paste)
 }
 
-// pasteTyper правит текст в поле вслед за черновиком. Wayland складывает
-// набираемое с зажатыми модификаторами, поэтому ждёт, пока их отпустят.
+// pasteTyper corrects the text in the field to follow the draft. Wayland combines
+// what is typed with the modifiers held, so it waits until they are released.
 type pasteTyper struct {
 	keys  string
 	fail  func(error)
-	ready chan struct{} // закрыт, когда печатать можно
-	next  chan string   // последний черновик, старые неважны
+	ready chan struct{} // closed when typing is allowed
+	next  chan string   // the latest draft, older ones do not matter
 	quit  chan struct{}
 	done  chan error
 
@@ -40,7 +40,7 @@ func (s *Service) newWordTyper() wordTyper {
 		keys: s.cfg.Paste, fail: s.fail, ready: make(chan struct{}),
 		next: make(chan string, 1), quit: make(chan struct{}), done: make(chan error, 1),
 	}
-	// Одну клавишу без модификаторов можно держать: набору она не мешает.
+	// A single key without modifiers may be held: it does not get in the way of typing.
 	if s.keys.Single() {
 		t.start()
 	}
@@ -58,7 +58,7 @@ func (t *pasteTyper) draft(text string) {
 			return
 		default:
 		}
-		select { // вытесняем устаревший
+		select { // push out the outdated one
 		case <-t.next:
 		default:
 		}
@@ -67,7 +67,7 @@ func (t *pasteTyper) draft(text string) {
 
 func (t *pasteTyper) start() { t.once.Do(func() { close(t.ready) }) }
 
-// finish заменяет черновик чистовым текстом: он точнее.
+// finish replaces the draft with the final text: it is more accurate.
 func (t *pasteTyper) finish(final string) error {
 	if t.paused.Load() {
 		time.Sleep(releaseDelay)
@@ -108,10 +108,10 @@ func (t *pasteTyper) run() error {
 				return err
 			}
 			if t.paused.Load() {
-				continue // чистовой текст заменит пропущенное
+				continue // the final text will replace what was skipped
 			}
 			if err != nil {
-				continue // набор остановлен, ждём конца записи
+				continue // typing has stopped, wait for the end of the recording
 			}
 			if editor == nil {
 				editor, err = paste.Edit(t.keys)

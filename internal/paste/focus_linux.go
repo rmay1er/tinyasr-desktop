@@ -9,7 +9,7 @@ import (
 	"github.com/godbus/dbus/v5"
 )
 
-// Терминалы вставляют по Ctrl+Shift+V: Ctrl+V в них — управляющий символ.
+// Terminals paste with Ctrl+Shift+V: Ctrl+V is a control character there.
 var terminals = []string{
 	"alacritty", "blackbox", "console", "cosmic-term", "foot", "ghostty", "gnome-terminal", "gnome-terminal-server",
 	"guake", "kgx", "kitty", "konsole", "lxterminal", "mate-terminal", "ptyxis", "qterminal", "rio", "terminator",
@@ -17,7 +17,7 @@ var terminals = []string{
 }
 
 func isTerminal(app string) bool {
-	// Имя бывает и идентификатором: org.gnome.Ptyxis.
+	// The name can also be an identifier: org.gnome.Ptyxis.
 	app = strings.ToLower(path.Base(app))
 	short := app[strings.LastIndexByte(app, '.')+1:]
 	for _, t := range terminals {
@@ -39,7 +39,7 @@ type ref struct {
 	Path dbus.ObjectPath
 }
 
-// activeApp — имя приложения с активным окном, если оно доступно через AT-SPI.
+// activeApp returns the name of the app with the active window if AT-SPI reports it.
 func activeApp() string {
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
@@ -64,7 +64,7 @@ func activeApp() string {
 	}
 	apps := children(ref{"org.a11y.atspi.Registry", a11yRoot})
 	found := make(chan string, len(apps))
-	// Параллельно: зависшее приложение не должно задерживать остальные.
+	// In parallel: an app that hangs must not delay the others.
 	for _, app := range apps {
 		go func() {
 			for _, win := range children(app) {
@@ -74,7 +74,7 @@ func activeApp() string {
 					continue
 				}
 				if v, err := bus.Object(app.Bus, app.Path).GetProperty(accessible + ".Name"); err == nil {
-					// Сама оболочка GNOME считает себя активной всегда.
+					// GNOME Shell itself always considers itself active.
 					if name, _ := v.Value().(string); name != "" && name != "gnome-shell" {
 						found <- name
 						return

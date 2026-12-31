@@ -8,20 +8,20 @@ import (
 	"tinyasr-desktop/internal/i18n"
 )
 
-// Биты CGEventFlags, различающие левую и правую клавиши-модификаторы.
+// CGEventFlags bits that tell the left and the right modifier keys apart.
 var modifierFlags = map[uint16]uint64{
-	54: 0x10, 55: 0x08, // ⌘ правый, левый
-	56: 0x02, 60: 0x04, // ⇧ левый, правый
-	58: 0x20, 61: 0x40, // ⌥ левый, правый
-	59: 0x01, 62: 0x2000, // ⌃ левый, правый
+	54: 0x10, 55: 0x08, // ⌘ right, left
+	56: 0x02, 60: 0x04, // ⇧ left, right
+	58: 0x20, 61: 0x40, // ⌥ left, right
+	59: 0x01, 62: 0x2000, // ⌃ left, right
 	63: 0x800000, // fn
 }
 
-// Key — как показать клавишу.
+// Key is how to show a key.
 type Key struct {
 	Symbol string
-	Side   string // "L" или "R" у парных модификаторов
-	order  int    // порядок в сочетании, как в меню macOS: fn ⌃ ⌥ ⇧ ⌘, потом F1–F20
+	Side   string // "L" or "R" for paired modifiers
+	order  int    // the order in a shortcut, as in macOS menus: fn ⌃ ⌥ ⇧ ⌘, then F1–F20
 }
 
 var keys = map[uint16]Key{
@@ -37,7 +37,7 @@ var keys = map[uint16]Key{
 	64: {"F17", "", 5}, 79: {"F18", "", 5}, 80: {"F19", "", 5}, 90: {"F20", "", 5},
 }
 
-// Info возвращает вид клавиши.
+// Info returns how to show a key.
 func Info(code uint16) Key {
 	if k, ok := keys[code]; ok {
 		return k
@@ -45,7 +45,7 @@ func Info(code uint16) Key {
 	return Key{Symbol: "?"}
 }
 
-// SideName — сторона словом. Пометка "R" читалась как клавиша R.
+// SideName returns the side as a word. The mark "R" was read as the key R.
 func (k Key) SideName() string {
 	switch k.Side {
 	case "L":
@@ -56,7 +56,7 @@ func (k Key) SideName() string {
 	return ""
 }
 
-// Label — сочетание одной строкой, например "правый ⌥ + правый ⌘".
+// Label returns the shortcut as one string, for example "right ⌥ + right ⌘".
 func Label(codes []uint16) string {
 	parts := make([]string, len(codes))
 	for i, c := range codes {

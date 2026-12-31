@@ -25,12 +25,12 @@ import (
 const (
 	monospace = "monospace"
 
-	// Иначе при первом запуске панель закрыла бы собой вопрос системы.
+	// Otherwise the panel would cover the system dialog at the first start.
 	panelAfterPermissions = true
 
-	// Отступ поп-овера от нижнего края экрана.
+	// The distance of the popover from the bottom of the screen.
 	overlayBottom = 48
-	// Отступ панели от края экрана и верхней строки.
+	// The distance of the panel from the edge of the screen and the top bar.
 	panelGap = 8
 )
 
@@ -50,18 +50,18 @@ func pasteNames() map[string]string {
 	}
 }
 
-// prepare вызывается до запуска интерфейса. false — запускаться не нужно.
+// prepare is called before the interface starts. false means that the app must not start.
 func (a *app) prepare() bool {
 	if useXWayland(os.Getenv, layerShell) {
 		_ = os.Setenv("GDK_BACKEND", "x11")
 	}
-	// Окна маленькие: видеокарта заняла бы ещё 50 МБ, а при первом запуске —
-	// 300 МБ и несколько секунд на сборку шейдеров.
+	// The windows are small: the GPU would take another 50 MB, and at the first start
+	// 300 MB and a few seconds to build shaders.
 	if os.Getenv("MYGO_GPU") == "" {
 		_ = os.Setenv("MYGO_GPU", "0")
 	}
 	paste.Init(a.dir)
-	// Повторный запуск из меню приложений открывает панель уже работающего.
+	// Starting the app again from the app menu opens the panel of the running one.
 	if !mygo.App.RequestSingleInstanceLock() {
 		return false
 	}
@@ -72,9 +72,9 @@ func (a *app) prepare() bool {
 	return true
 }
 
-// useXWayland: окно Wayland не может ни выбрать себе место, ни отказаться от
-// фокуса, и поп-овер перехватил бы вставку. Это умеют слои (layer shell), а где
-// их нет, как в GNOME, — окна XWayland.
+// useXWayland: a Wayland window can neither choose its place nor refuse the focus,
+// and the popover would catch the pasted text. Layers (layer shell) can do that, and
+// where they are missing, as in GNOME, XWayland windows can.
 func useXWayland(getenv func(string) string, layers func() bool) bool {
 	if getenv("GDK_BACKEND") != "" || getenv("WAYLAND_DISPLAY") == "" || getenv("DISPLAY") == "" {
 		return false
@@ -91,17 +91,17 @@ func layerShell() bool {
 	return true
 }
 
-// allow заранее просит разрешение на вставку, чтобы вопрос не всплыл во время диктовки.
+// allow asks for the paste permission in advance, so that the dialog does not pop up while dictating.
 func (a *app) allow() {
 	a.Status(dictation.Warning, i18n.T("Разреши ввод текста в окне системы", "Allow pasting in the system dialog"))
 	if err := paste.Prepare(context.Background()); err != nil {
-		// Не мешает диктовать: текст останется в буфере, а вставка спросит ещё раз.
-		log.Print("разрешение на вставку: ", err)
+		// Dictation still works: the text stays in the clipboard, and pasting will ask again.
+		log.Print("paste permission: ", err)
 	}
 	a.Status(dictation.Warning, i18n.T("Подтверди клавиши записи в окне системы", "Confirm the record keys in the system dialog"))
 }
 
-// setupTray: GNOME по щелчку открывает только меню, KDE и другие — панель.
+// setupTray: in GNOME a click only opens the menu, in KDE and others the panel.
 func (a *app) setupTray() {
 	a.tray.OnClick(a.togglePanel)
 	a.tray.SetMenu(mygo.NewMenu(append([]*mygo.MenuItem{
@@ -109,7 +109,7 @@ func (a *app) setupTray() {
 		{Type: mygo.MenuItemSeparator},
 	}, a.menuItems()...)))
 	if err := a.serveShell(); err != nil {
-		log.Print("связь с GNOME Shell: ", err)
+		log.Print("connection to GNOME Shell: ", err)
 	}
 }
 
@@ -131,12 +131,12 @@ func playCommand(path string) (*exec.Cmd, error) {
 	return nil, errors.New("no sound player found: pw-play, paplay or aplay")
 }
 
-// waveFrame — как часто перерисовывать волну. Она сдвигается раз в barStep, а
-// каждый кадр GTK стоит дорого: на экране 165 Гц волна занимала треть ядра.
+// waveFrame is how often the wave is redrawn. It shifts once per barStep, and every
+// GTK frame is expensive: on a 165 Hz screen the wave took a third of a core.
 const waveFrame = time.Second / 30
 
-// waveLoop вызывает step с шагом waveFrame, пока он возвращает true.
-// Сглаживание громкости рассчитано на 60 кадров, поэтому на кадр два шага.
+// waveLoop calls step every waveFrame while it returns true.
+// The volume smoothing is made for 60 frames, so there are two steps per frame.
 func waveLoop(step func(delta time.Duration) bool) (start func()) {
 	c := ui.Current()
 	running := false
@@ -159,18 +159,18 @@ func waveLoop(step func(delta time.Duration) bool) (start func()) {
 	}
 }
 
-// overlayWidth всегда наибольшая: до первого показа окно не меняет размер, и
-// капсула с текстом обрезалась бы. Лишнее прозрачно и пропускает щелчки.
+// overlayWidth is always the largest one: until it is first shown the window does not
+// resize, and a pill with text would be cut off. The rest is transparent and lets clicks through.
 func overlayWidth(bool) int { return livePillW + 2*margin }
 
-// overlayPosition — внизу посередине экрана: где текстовый курсор, Wayland не говорит.
+// overlayPosition is the bottom center of the screen: Wayland does not tell where the text cursor is.
 func overlayPosition(width int) (x, y int) {
 	area := mygo.Screen.PrimaryDisplay().WorkArea
 	return area.X + (area.Width-width)/2, area.Y + area.Height - overlayH - overlayBottom
 }
 
-// newPanelWindow — окно без рамки под верхней панелью, у значков: где именно
-// значок, Linux приложениям не говорит.
+// newPanelWindow is a window without a frame below the top bar, near the icons: Linux
+// does not tell apps where exactly the icon is.
 func (a *app) newPanelWindow() *mygo.Window {
 	area := mygo.Screen.PrimaryDisplay().WorkArea
 	win := mygo.NewWindow(mygo.WindowOptions{
@@ -183,7 +183,7 @@ func (a *app) newPanelWindow() *mygo.Window {
 		Transparent: true,
 		Content:     ui.View(a.panelView),
 	})
-	// Щелчок мимо закрывает панель, как меню.
+	// A click outside closes the panel, like a menu.
 	win.OnBlur(func() {
 		if !a.panel.menuOpen {
 			win.Close()
@@ -192,8 +192,8 @@ func (a *app) newPanelWindow() *mygo.Window {
 	return win
 }
 
-// menuClosed закрывает панель, если меню закрыли щелчком по другому окну:
-// при выборе пункта фокус возвращается к панели.
+// menuClosed closes the panel if the menu was closed by a click on another window:
+// when an item is chosen, the focus returns to the panel.
 func (a *app) menuClosed() {
 	win := a.panel.win
 	time.AfterFunc(300*time.Millisecond, func() {
@@ -205,11 +205,11 @@ func (a *app) menuClosed() {
 	})
 }
 
-// fitPanel подгоняет высоту окна под содержимое: сами это умеют только поп-оверы.
+// fitPanel fits the height of the window to its content: only popovers do it by themselves.
 func (a *app) fitPanel(content ui.Element) {
 	size := content.Size()
 	ui.Watch(func() int { return int(math.Ceil(float64(size.Get().Height))) }, func(height, _ int) {
-		// Не посреди раскладки, которая этот размер и сообщила.
+		// Not in the middle of the layout that reported this size.
 		go mygo.RunOnMain(func() {
 			if a.panel.win != nil && height > 0 {
 				a.panel.win.SetSize(panelW, height)
@@ -218,11 +218,11 @@ func (a *app) fitPanel(content ui.Element) {
 	})
 }
 
-// panelTheme: тёмное стекло с голубым акцентом, как на macOS, а не цвета рабочего стола.
+// panelTheme: dark glass with a blue accent as on macOS, not the colors of the desktop.
 func panelTheme(c *ui.Context) { c.SetTheme(ui.DarkTheme().WithAccent(s.RGB(10, 132, 255))) }
 
-// background — полупрозрачная карточка. Размыть то, что за окном, GNOME
-// приложениям не даёт: без дополнения она плотнее, чтобы текст читался.
+// background is a translucent card. GNOME does not let apps blur what is behind the
+// window: without the extension the card is denser, so that the text is readable.
 func (p *panel) background() s.Attr {
 	color := s.RGBA(18, 30, 52, 0.88)
 	if p.glass.Get() {
@@ -231,7 +231,7 @@ func (p *panel) background() s.Attr {
 	return s.Of(s.Background(color), s.Radius(16), s.BorderWidth(1), s.BorderColor(s.RGBA(255, 255, 255, 0.16)))
 }
 
-// recordHint — что нажимать. С сочетанием режим «по словам» работает касанием.
+// recordHint tells what to press. With a shortcut the "By word" mode works by tapping.
 func (p *panel) recordHint() string {
 	keys := p.keysLabel()
 	if modeCodes[p.mode.Get()] == config.ModeWords && strings.Contains(keys, "+") {
@@ -240,12 +240,12 @@ func (p *panel) recordHint() string {
 	return i18n.T("Зажми ", "Hold ") + keys + i18n.T(" и говори", " and speak")
 }
 
-// keysLabel — сочетание, как его называет система.
+// keysLabel returns the shortcut as the system calls it.
 func (p *panel) keysLabel() string { return hotkey.TriggerLabel(p.trigger.Get()) }
 
 func (a *app) cancelCapture() {}
 
-// platformSettings — чем вставлять: терминалам нужен Ctrl+Shift+V.
+// platformSettings is how to paste: terminals need Ctrl+Shift+V.
 func (a *app) platformSettings() {
 	ui.Watch(a.panel.paste.Get, func(v, _ string) {
 		a.dictate.Change(func(c *config.Config) { c.Paste = v })
@@ -257,7 +257,7 @@ func (a *app) platformSettings() {
 	})
 }
 
-// shortcut — кнопка с сочетанием; меняют его в настройках системы.
+// shortcut is the button with the shortcut; it is changed in the system settings.
 func (a *app) shortcut() {
 	click := func() {
 		go func() {

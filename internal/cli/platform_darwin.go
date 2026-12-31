@@ -13,12 +13,12 @@ const (
             Other formats (for example ogg) need ffmpeg installed.`
 )
 
-// platformCommands — команды, которые есть только в этой системе.
+// platformCommands are the commands that only this system has.
 var platformCommands map[string]func(args []string, stdout io.Writer) error
 
 const platformHelp = ""
 
-// convert превращает path в WAV: сначала системным конвертером, потом ffmpeg.
+// convert turns path into WAV: with the system converter first, then with ffmpeg.
 func convert(path, out string) error {
 	msg, err := exec.Command("/usr/bin/afconvert", "-f", "WAVE", "-d", "LEF32@16000", "-c", "1", "--mix", path, out).CombinedOutput()
 	if err == nil {

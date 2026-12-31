@@ -1,4 +1,4 @@
 package config
 
-// DefaultLang — язык речи, пока его не выбрали.
+// DefaultLang is the speech language until the user chooses one.
 func DefaultLang() string { return "ru" }

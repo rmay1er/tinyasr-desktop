@@ -9,20 +9,20 @@ import (
 	"tinyasr-desktop/internal/dictation"
 )
 
-// Дополнение для GNOME Shell: щелчок по верхней строке открывает панель, а под
-// ней размывается фон. Без него всё работает, но через меню значка и без размытия.
+// The GNOME Shell extension: a click on the top bar opens the panel, and the background
+// behind it is blurred. Without it everything works, but through the icon menu and without blur.
 
 const (
 	shellName = "io.github.rmay1er.TinyASRDesktop"
 	shellPath = dbus.ObjectPath("/io/github/rmay1er/TinyASRDesktop")
 )
 
-// shellLink — объект на шине, к которому подключается дополнение.
+// shellLink is the object on the bus that the extension connects to.
 type shellLink struct {
 	bus *dbus.Conn
-	// Ниже — только на главном потоке.
+	// The fields below are only for the main thread.
 	state dictation.State
-	owner string // подключённая оболочка
+	owner string // the connected shell
 }
 
 func (a *app) serveShell() error {
@@ -52,7 +52,7 @@ func (a *app) serveShell() error {
 	if err != nil {
 		return err
 	}
-	// Оболочка перезапустилась: без дополнения нужен обычный значок.
+	// The shell restarted: without the extension the normal icon is needed.
 	if err := bus.AddMatchSignal(dbus.WithMatchInterface("org.freedesktop.DBus"), dbus.WithMatchMember("NameOwnerChanged")); err != nil {
 		return err
 	}
@@ -75,14 +75,14 @@ func (a *app) serveShell() error {
 	return err
 }
 
-// attachShell прячет свой значок, пока его заменяет дополнение.
+// attachShell hides our icon while the extension replaces it.
 func (a *app) attachShell(owner string) {
 	a.shell.owner = owner
 	a.tray.SetVisible(owner == "")
 	a.panel.glass.Set(owner != "")
 }
 
-// shellState передаёт дополнению состояние значка. На главном потоке.
+// shellState passes the state of the icon to the extension. On the main thread.
 func (a *app) shellState(state dictation.State) {
 	a.shell.state = state
 	if a.shell.bus != nil {

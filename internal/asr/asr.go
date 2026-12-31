@@ -1,4 +1,4 @@
-// Package asr распознаёт речь дочерним процессом tasr-bin.
+// Package asr recognizes speech with the child process tasr-bin.
 package asr
 
 import (
@@ -18,7 +18,7 @@ import (
 	"tinyasr-desktop/internal/models"
 )
 
-// Session — одно распознавание: Push во время записи, затем Finish или Abort.
+// Session is one recognition: Push while recording, then Finish or Abort.
 type Session struct {
 	cmd    *exec.Cmd
 	chunks chan []byte
@@ -26,14 +26,14 @@ type Session struct {
 	fed    chan struct{}
 	read   chan struct{}
 
-	// Заполняются читающей горутиной, доступны после закрытия read.
+	// Filled by the reading goroutine, available once read is closed.
 	words   []Word
 	readErr error
 }
 
-// Start запускает движок из папки dir. Модель грузится, пока идёт запись.
-// Если live не nil, включается потоковый режим: live получает из другой горутины
-// весь черновой текст, конец которого ещё может меняться.
+// Start runs the engine from dir. The model loads while the recording goes on.
+// A non-nil live turns on the streaming mode: live is called from another goroutine
+// with the whole draft, the end of which may still change.
 func Start(dir, lang string, live func(draft string)) (*Session, error) {
 	userDir, err := config.Dir()
 	if err != nil && !models.Bundled(lang) {
@@ -78,7 +78,7 @@ func (s *Session) feed(w io.WriteCloser) {
 	defer w.Close()
 	for chunk := range s.chunks {
 		if _, err := w.Write(chunk); err != nil {
-			// Процесс умер: дочитываем канал, ошибку вернёт Finish.
+			// The process died: drain the channel, Finish will return the error.
 			for range s.chunks {
 			}
 			return
@@ -86,7 +86,7 @@ func (s *Session) feed(w io.WriteCloser) {
 	}
 }
 
-// Word — слово с временем начала и конца в секундах от начала записи.
+// Word is a word with its start and end in seconds from the start of the recording.
 type Word struct {
 	Text  string  `json:"text"`
 	Start float64 `json:"start"`
@@ -94,7 +94,7 @@ type Word struct {
 	Join  bool    `json:"join,omitempty"`
 }
 
-// event — событие потокового режима.
+// event is an event of the streaming mode.
 type event struct {
 	Type  string `json:"type"`
 	Words []Word `json:"words"` // commit, replace
@@ -122,7 +122,7 @@ func (s *Session) collect(r io.Reader, live func(string)) {
 		if events, ok := bytes.CutPrefix(sc.Bytes(), []byte("L ")); ok {
 			var batch []event
 			if err := json.Unmarshal(events, &batch); err != nil || live == nil {
-				continue // черновик не стоит того, чтобы ронять распознавание
+				continue // a draft is not worth failing the recognition
 			}
 			for _, e := range batch {
 				switch e.Type {
@@ -140,7 +140,7 @@ func (s *Session) collect(r io.Reader, live func(string)) {
 		var line []Word
 		if err := json.Unmarshal(sc.Bytes(), &line); err != nil {
 			s.readErr = err
-			continue // дочитываем, чтобы процесс не повис на записи
+			continue // read on, so that the process does not block on writing
 		}
 		s.words = append(s.words, line...)
 	}
@@ -150,7 +150,7 @@ func (s *Session) collect(r io.Reader, live func(string)) {
 	}
 }
 
-// Push добавляет кусок 16 кГц моно. Срез копируется.
+// Push adds a chunk of 16 kHz mono. The slice is copied.
 func (s *Session) Push(samples []float32) {
 	b := make([]byte, 4*len(samples))
 	for i, v := range samples {
@@ -159,25 +159,25 @@ func (s *Session) Push(samples []float32) {
 	s.chunks <- b
 }
 
-// Finish дожидается распознавания и возвращает чистовой текст.
-// Все вызовы live к этому моменту уже сделаны.
+// Finish waits for the recognition and returns the final text.
+// All calls of live are over by then.
 func (s *Session) Finish() (string, error) {
 	close(s.chunks)
 	<-s.fed
-	<-s.read // весь stdout читается до Wait
+	<-s.read // all of stdout must be read before Wait
 	if err := s.cmd.Wait(); err != nil {
 		return "", fmt.Errorf("tasr-bin: %w: %s", err, strings.TrimSpace(s.errOut.String()))
 	}
 	return transcript(s.words), s.readErr
 }
 
-// Words — слова чистового прохода; вызывать после Finish.
+// Words returns the words of the final pass; call it after Finish.
 func (s *Session) Words() []Word { return s.words }
 
 // Kill ends a stuck engine: Push and Finish stop waiting for it, Finish returns an error.
 func (s *Session) Kill() { _ = s.cmd.Process.Kill() }
 
-// Abort бросает запись без результата.
+// Abort drops the recording without a result.
 func (s *Session) Abort() {
 	s.Kill()
 	close(s.chunks)

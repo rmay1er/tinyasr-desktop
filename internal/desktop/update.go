@@ -12,14 +12,14 @@ import (
 	"tinyasr-desktop/internal/i18n"
 )
 
-// Проверка идёт по расписанию и из меню: две установки разом недопустимы.
+// Checks run on a schedule and from the menu: two installations at once are not allowed.
 var (
 	updateMu  sync.Mutex
-	installed string // версия, которая скачана и ждёт перезапуска
+	installed string // the version that is downloaded and waits for a restart
 )
 
-// checkUpdate ставит новую версию из релизов GitHub, если она есть, и
-// возвращает номер той, что ждёт перезапуска, или пустую строку.
+// checkUpdate installs a new version from GitHub releases if there is one, and
+// returns the number of the one waiting for a restart, or an empty string.
 func checkUpdate() (string, error) {
 	updateMu.Lock()
 	defer updateMu.Unlock()
@@ -36,9 +36,9 @@ func checkUpdate() (string, error) {
 	return installed, nil
 }
 
-// autoUpdate тихо проверяет обновления при запуске и раз в несколько часов.
-// Новая версия заработает со следующего запуска; ready вызывается, когда она
-// скачана. Пока enabled выключен, в сеть не ходит.
+// autoUpdate silently checks for updates at the start and every few hours.
+// A new version works from the next start; ready is called when it is downloaded.
+// While enabled is off, nothing goes online.
 func autoUpdate(enabled *atomic.Bool, ready func(version string)) {
 	for ; ; time.Sleep(6 * time.Hour) {
 		if !enabled.Load() {
@@ -46,7 +46,7 @@ func autoUpdate(enabled *atomic.Bool, ready func(version string)) {
 		}
 		v, err := checkUpdate()
 		if err != nil {
-			log.Print("обновление: ", err)
+			log.Print("update: ", err)
 		}
 		if v != "" {
 			ready(v)
@@ -54,7 +54,7 @@ func autoUpdate(enabled *atomic.Bool, ready func(version string)) {
 	}
 }
 
-// checkNow — проверка из меню значка: ход и ответ видны на месте версии.
+// checkNow is the check from the icon menu: progress and answer show up in place of the version.
 func (p *panel) checkNow() {
 	if p.checking {
 		return
@@ -69,7 +69,7 @@ func (p *panel) checkNow() {
 			note := ""
 			switch {
 			case err != nil:
-				log.Print("обновление: ", err)
+				log.Print("update: ", err)
 				note = i18n.T("не удалось проверить", "check failed")
 			case v == "":
 				note = i18n.T("это последняя версия", "you are up to date")

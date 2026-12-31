@@ -1,4 +1,4 @@
-// Package recorder пишет микрофон в 16 кГц моно.
+// Package recorder records the microphone as 16 kHz mono.
 package recorder
 
 import "github.com/egoist/mygo/plugins/audiocapture"
@@ -8,7 +8,7 @@ type Recording struct {
 	failed chan struct{}
 }
 
-// Start открывает микрофон. push получает куски звука; срез переиспользуется.
+// Start opens the microphone. push gets chunks of sound; the slice is reused.
 func Start(push func([]float32)) (*Recording, error) {
 	failed := make(chan struct{})
 	rec, err := audiocapture.Open(audiocapture.Options{
@@ -30,14 +30,14 @@ func Start(push func([]float32)) (*Recording, error) {
 // Failed is closed when the microphone stops by itself during the recording.
 func (r *Recording) Failed() <-chan struct{} { return r.failed }
 
-// Stop закрывает микрофон; после возврата push больше не вызывается.
+// Stop closes the microphone; after it returns, push is not called any more.
 // The error says why the microphone stopped before that.
 func (r *Recording) Stop() error {
 	_ = r.rec.Close() // always nil
 	return r.rec.Err()
 }
 
-// Level — текущая громкость от 0 (тишина) до 1 (громкая речь).
+// Level returns the current volume from 0 (silence) to 1 (loud speech).
 func (r *Recording) Level() float32 {
 	const floor, ceil = -52, -14 // dBFS
 	db := r.rec.Level().RMSDB

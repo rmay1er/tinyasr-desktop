@@ -24,7 +24,7 @@ Usage:
 Log out and back in after installing: GNOME loads new extensions at login.
 `
 
-// extensionCommand ставит дополнение в папку пользователя или выключает его.
+// extensionCommand installs the extension into the user's folder or turns it off.
 func extensionCommand(args []string, stdout io.Writer) error {
 	if len(args) != 1 {
 		return usageError{fmt.Sprintf("expected install or remove.\n  %s gnome-extension --help", cliName())}
@@ -92,8 +92,8 @@ func writeExtension(dir string) error {
 	})
 }
 
-// enableExtension меняет список включённых дополнений. gnome-extensions не
-// подходит: о новом дополнении оболочка узнаёт только при следующем входе.
+// enableExtension changes the list of enabled extensions. gnome-extensions does not
+// fit: the shell learns about a new extension only at the next login.
 func enableExtension(on bool) error {
 	const schema, key = "org.gnome.shell", "enabled-extensions"
 	out, err := exec.Command("gsettings", "get", schema, key).Output()

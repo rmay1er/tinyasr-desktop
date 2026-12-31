@@ -1,5 +1,5 @@
-// Package config хранит настройки: на macOS в ~/Library/Application Support/tinyasr-desktop,
-// в Linux в ~/.config/tinyasr-desktop.
+// Package config stores the settings: in ~/Library/Application Support/tinyasr-desktop on macOS,
+// in ~/.config/tinyasr-desktop on Linux.
 package config
 
 import (
@@ -11,28 +11,28 @@ import (
 	"path/filepath"
 )
 
-// DefaultKey — keycode правого ⌘.
+// DefaultKey is the keycode of the right ⌘.
 const DefaultKey = 54
 
-// Режимы работы.
+// Modes.
 const (
-	ModeNormal  = "normal"  // волна, вставка после отпускания
-	ModePreview = "preview" // черновые слова в поп-овере, вставка после отпускания
-	ModeWords   = "words"   // черновик печатается в поле и исправляется на ходу
+	ModeNormal  = "normal"  // the wave, inserts after release
+	ModePreview = "preview" // draft words in the popover, inserts after release
+	ModeWords   = "words"   // types the draft into the field and corrects it on the go
 )
 
 type Config struct {
-	Keys []uint16 `json:"keys"` // коды клавиш, которые надо держать вместе
+	Keys []uint16 `json:"keys"` // codes of the keys to hold together
 	Lang string   `json:"lang"`
 	Mode string   `json:"mode"`
-	// Paste — чем вставлять текст в Linux: пусто (само), ctrl-v или ctrl-shift-v.
+	// Paste is how to insert text on Linux: empty (automatic), ctrl-v or ctrl-shift-v.
 	Paste string `json:"paste,omitempty"`
-	// NoUpdates — не проверять обновления самим, только из меню.
+	// NoUpdates: check for updates only from the menu, not automatically.
 	NoUpdates bool   `json:"noUpdates,omitempty"`
-	Key       uint16 `json:"key,omitempty"` // старый формат: одна клавиша
+	Key       uint16 `json:"key,omitempty"` // the old format: a single key
 }
 
-// Dir возвращает папку данных приложения.
+// Dir returns the data folder of the app.
 func Dir() (string, error) {
 	base, err := os.UserConfigDir()
 	if err != nil {

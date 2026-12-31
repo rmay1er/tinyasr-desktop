@@ -1,6 +1,6 @@
 // tasr-bin model.tzf vad.onnx lang [live] < audio.f32le
-// stdout: JSON-массивы слов (чистовой проход), по строке на кусок.
-// С "live" добавляются строки "L <JSON-массив событий>" потокового режима.
+// stdout: JSON arrays of words (the final pass), one line per chunk.
+// "live" adds lines "L <JSON array of events>" of the streaming mode.
 #ifdef __linux__
 #define _GNU_SOURCE
 #include <sched.h>
@@ -12,8 +12,8 @@
 #include <unistd.h>
 #include "tinyasr.h"
 
-// fast_cores — сколько физических быстрых ядер: гипертрединг и
-// энергоэффективные ядра только замедляют распознавание.
+// fast_cores returns the number of fast physical cores: hyper-threading and
+// efficiency cores only slow recognition down.
 #ifdef __linux__
 static int fast_cores(void) {
     cpu_set_t allowed;
@@ -23,7 +23,7 @@ static int fast_cores(void) {
     for (int cpu = 0; cpu < CPU_SETSIZE; cpu++) {
         if (!CPU_ISSET(cpu, &allowed)) continue;
         char path[128];
-        // Ядро считаем один раз: по первому из его потоков.
+        // Count a core once: by the first of its threads.
         int first = cpu;
         snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%d/topology/thread_siblings_list", cpu);
         FILE *f = fopen(path, "r");
@@ -38,7 +38,7 @@ static int fast_cores(void) {
             if (fscanf(f, "%ld", &freq) != 1) freq = 0;
             fclose(f);
         }
-        // Турбочастоты одинаковых ядер немного расходятся, поэтому допуск 15%.
+        // Turbo frequencies of identical cores differ a little, hence the 15% tolerance.
         if (freq * 85 > best * 100) cores = 0;
         if (freq > best) best = freq;
         if (freq * 100 >= best * 85) cores++;
@@ -72,7 +72,7 @@ int main(int argc, char **argv) {
         live = tinyasr_session_new(m, argv[3], NULL, 0, 0, err, sizeof err);
         if (!live) { fprintf(stderr, "%s\n", err); return 1; }
     }
-    // read, а не fread: кусок нужен сразу, как пришёл, а не когда наберётся буфер.
+    // read, not fread: a chunk is needed as soon as it arrives, not when the buffer fills up.
     static float buf[16000];
     size_t have = 0;
     ssize_t got;
@@ -92,7 +92,7 @@ int main(int argc, char **argv) {
     tinyasr_file_finish(f);
     drain(f);
     if (live) {
-        // Последняя фраза без паузы становится окончательной только здесь.
+        // A last phrase without a pause becomes final only here.
         const char *events = tinyasr_session_finish(live);
         if (events && strcmp(events, "[]") != 0) printf("L %s\n", events);
     }

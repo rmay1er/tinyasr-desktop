@@ -1,8 +1,8 @@
-// Package caret находит текстовый курсор в активном приложении.
+// Package caret finds the text cursor in the active app.
 package caret
 
-// Rect в экранных координатах, начало сверху слева.
+// Rect is in screen coordinates, the origin is at the top left.
 type Rect struct{ X, Y, W, H float64 }
 
-// Find: Wayland не сообщает приложениям, где чужие окна и курсор в них.
+// Find: Wayland does not tell apps where other windows and their cursors are.
 func Find() (r Rect, ok bool) { return r, false }

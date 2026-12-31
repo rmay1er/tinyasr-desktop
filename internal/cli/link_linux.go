@@ -1,6 +1,6 @@
 package cli
 
-// Command — имя команды. Ссылку на неё ставит пакет или install.sh.
+// Command is the name of the command. The package or install.sh creates the link to it.
 const Command = "tinyasr"
 
 func Link() {}

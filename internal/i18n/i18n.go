@@ -1,10 +1,10 @@
-// Package i18n выбирает язык интерфейса: русский или английский.
+// Package i18n chooses the interface language: Russian or English.
 package i18n
 
-// Russian ставится один раз при запуске по языку системы.
+// Russian is set once at the start from the system language.
 var Russian bool
 
-// T возвращает строку на языке интерфейса.
+// T returns the string in the interface language.
 func T(ru, en string) string {
 	if Russian {
 		return ru

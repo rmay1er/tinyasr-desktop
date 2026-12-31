@@ -12,7 +12,7 @@ func TestTriggerLabel(t *testing.T) {
 		"":                          "not set",
 	} {
 		if got := TriggerLabel(in); got != want {
-			t.Errorf("TriggerLabel(%q) = %q, ждали %q", in, got, want)
+			t.Errorf("TriggerLabel(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

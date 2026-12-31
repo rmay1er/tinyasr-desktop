@@ -6,10 +6,10 @@ import (
 	"tinyasr-desktop/internal/paste"
 )
 
-// insert вставляет распознанный текст в активное поле.
+// insert puts the recognized text into the active field.
 func (s *Service) insert(text string, _ time.Time) error { return paste.Text(text) }
 
-// liveTyper печатает прямо во время записи: клавиша записи набору не мешает.
+// liveTyper types right during the recording: the record key does not get in the way.
 type liveTyper func(string)
 
 func (t liveTyper) draft(text string) { t(text) }
@@ -20,7 +20,7 @@ func (t liveTyper) finish(final string) error { t(final); return nil }
 func (liveTyper) pause()                      {}
 func (liveTyper) stop()                       {}
 
-// newWordTyper держит в поле текущий черновик: стирает разошедшийся хвост и допечатывает.
+// newWordTyper keeps the current draft in the field: erases the tail that differs and types the rest.
 func (s *Service) newWordTyper() wordTyper {
 	inputs := s.keys.Inputs()
 	var typed []rune

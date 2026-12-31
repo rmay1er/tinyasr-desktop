@@ -8,9 +8,9 @@ import (
 	"tinyasr-desktop/internal/dictation"
 )
 
-// Здесь app показывает ход диктовки: это dictation.View.
+// Here app shows the progress of dictation: this is dictation.View.
 
-// Status красит значок и пишет в панели, что не так.
+// Status colors the icon and tells in the panel what is wrong.
 func (a *app) Status(state dictation.State, message string) {
 	icon, template := iconPNG(state)
 	mygo.RunOnMain(func() {

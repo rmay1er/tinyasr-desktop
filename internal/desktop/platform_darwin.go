@@ -21,7 +21,7 @@ import (
 const (
 	monospace = "Menlo"
 
-	// При первом запуске панель открывается сразу.
+	// At the first start the panel opens at once.
 	panelAfterPermissions = false
 )
 
@@ -31,10 +31,10 @@ func modeNames() []string {
 	return []string{i18n.T("Обычный", "Standard"), i18n.T("Живой", "Live"), i18n.T("По словам", "By word")}
 }
 
-// prepare вызывается до запуска интерфейса. false — запускаться не нужно.
+// prepare is called before the interface starts. false means that the app must not start.
 func (a *app) prepare() bool { return true }
 
-// allow просит разрешения и ждёт, пока пользователь выдаст доступ к клавиатуре.
+// allow asks for the permissions and waits until the user grants keyboard access.
 func (a *app) allow() {
 	ctx := context.Background()
 	for _, p := range []permissionflow.Permission{permissionflow.Microphone, permissionflow.Accessibility} {
@@ -51,21 +51,21 @@ func (a *app) allow() {
 	}
 }
 
-// setupTray: обычный щелчок открывает панель, правый — меню.
+// setupTray: a normal click opens the panel, a right click opens the menu.
 func (a *app) setupTray() {
 	a.tray.OnClick(a.togglePanel)
 	a.tray.OnRightClick(func() {
 		if a.panel.win != nil {
 			a.panel.win.Close()
 		}
-		// Меню только на этот показ: с постоянным щелчок не открывал бы панель.
+		// The menu is set only for this time: with a permanent one a click would not open the panel.
 		a.tray.SetMenu(mygo.NewMenu(a.menuItems()))
 		defer a.tray.SetMenu(nil)
 		a.tray.PopUpMenu()
 	})
 }
 
-// autoUpdatesItem пишет состояние справа словом: снятую галочку не видно.
+// autoUpdatesItem shows the state as a word on the right: a missing check mark is easy to overlook.
 func (a *app) autoUpdatesItem(name string) *mygo.MenuItem {
 	on := a.autoUpdates.Load()
 	state := i18n.T("Выкл.", "Off")
@@ -77,12 +77,12 @@ func (a *app) autoUpdatesItem(name string) *mygo.MenuItem {
 
 func playCommand(path string) (*exec.Cmd, error) { return exec.Command("afplay", path), nil }
 
-// waveLoop вызывает step в каждом кадре, пока он возвращает true.
+// waveLoop calls step on every frame while it returns true.
 func waveLoop(step func(delta time.Duration) bool) (start func()) {
 	return ui.OnFrame(func(f ui.Frame) bool { return step(f.Delta) }).Start
 }
 
-// overlayWidth — ширина окна под капсулу, с текстом или без.
+// overlayWidth returns the width of the window for the pill, with text or without.
 func overlayWidth(live bool) int {
 	if live {
 		return livePillW + 2*margin
@@ -90,7 +90,7 @@ func overlayWidth(live bool) int {
 	return pillW + 2*margin
 }
 
-// overlayPosition ставит поп-овер над текстовым курсором, а если его не видно — у мыши.
+// overlayPosition puts the popover above the text cursor, or at the mouse if the cursor is unknown.
 func overlayPosition(width int) (x, y int) {
 	var top, bottom int
 	if r, ok := caret.Find(); ok {
@@ -122,37 +122,37 @@ func (a *app) newPanelWindow() *mygo.Window {
 	})
 }
 
-// fitPanel: поп-овер сам принимает размер содержимого.
+// fitPanel: the popover takes the size of its content by itself.
 func (a *app) fitPanel(ui.Element) {}
 
-// menuClosed: поп-овер сам следит за фокусом.
+// menuClosed: the popover watches the focus by itself.
 func (a *app) menuClosed() {}
 
-// panelTheme: на macOS тема системная.
+// panelTheme: macOS uses the system theme.
 func panelTheme(*ui.Context) {}
 
-// background — фон, если система не рисует стекло.
+// background is used when the system does not draw glass.
 func (p *panel) background() s.Attr { return s.Background(s.Palette.Surface) }
 
-// recordHint — что нажимать.
+// recordHint tells what to press.
 func (p *panel) recordHint() string {
 	return i18n.T("Зажми ", "Hold ") + p.keysLabel() + i18n.T(" и говори", " and speak")
 }
 
-// keysLabel — сочетание одной строкой.
+// keysLabel returns the shortcut as one string.
 func (p *panel) keysLabel() string { return hotkey.Label(p.keys.Get()) }
 
-// shellLink и shellState нужны только GNOME.
+// Only GNOME needs shellLink and shellState.
 type shellLink struct{}
 
 func (a *app) shellState(dictation.State) {}
 
 func (a *app) cancelCapture() { a.keys.CancelCapture() }
 
-// platformSettings — строки панели, которые есть только в этой системе.
+// platformSettings returns the panel rows that only this system has.
 func (a *app) platformSettings() {}
 
-// shortcut — кнопка с клавишами; по клику назначается новое сочетание.
+// shortcut is the button with the keys; a click starts choosing new ones.
 func (a *app) shortcut() {
 	p := a.panel
 	click := func() {

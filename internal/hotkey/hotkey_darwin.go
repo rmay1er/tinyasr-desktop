@@ -68,16 +68,16 @@ func load() {
 	commonModes = deref(sym)
 }
 
-// Listener через CGEventTap сообщает о нажатиях выбранного сочетания в канал Events.
+// Listener uses CGEventTap to report presses of the chosen shortcut to the Events channel.
 type Listener struct {
 	Events chan Event
 
 	mu      sync.Mutex
 	codes   []uint16
-	pressed map[uint16]bool // какие из известных клавиш сейчас зажаты
+	pressed map[uint16]bool // which of the known keys are held now
 	held    bool
 	capture bool
-	caught  []uint16 // набранное в режиме назначения
+	caught  []uint16 // what was pressed while choosing keys
 	tap     uintptr
 
 	inputs atomic.Uint64
@@ -87,8 +87,8 @@ func New(codes []uint16) *Listener {
 	return &Listener{Events: make(chan Event, 16), codes: codes, pressed: map[uint16]bool{}}
 }
 
-// Capture: зажатые вместе модификаторы и F-клавиши придут событием Captured,
-// как только первую из них отпустят. Esc отменяет.
+// Capture: modifiers and F keys held together arrive as a Captured event
+// as soon as the first of them is released. Esc cancels.
 func (l *Listener) Capture() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -96,7 +96,7 @@ func (l *Listener) Capture() {
 	l.capture, l.caught = true, nil
 }
 
-// cancelHeld бросает запись, когда отпускание клавиш может не прийти. Под l.mu.
+// cancelHeld drops the recording when the release of the keys may never arrive. Under l.mu.
 func (l *Listener) cancelHeld() {
 	clear(l.pressed)
 	if l.held {
@@ -105,14 +105,14 @@ func (l *Listener) cancelHeld() {
 	}
 }
 
-// CancelCapture прерывает назначение клавиши без события.
+// CancelCapture stops choosing keys without an event.
 func (l *Listener) CancelCapture() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.capture = false
 }
 
-// Start создаёт перехватчик. Без разрешения Accessibility возвращает ошибку.
+// Start creates the event tap. Without the Accessibility permission it returns an error.
 func (l *Listener) Start() error {
 	loadOnce.Do(load)
 	if loadErr != nil {
@@ -122,7 +122,7 @@ func (l *Listener) Start() error {
 	go func() {
 		runtime.LockOSThread()
 		const mask = 1<<typeLeftMouse | 1<<typeRightMouse | 1<<typeKeyDown | 1<<typeKeyUp | 1<<typeFlagsChanged
-		// session tap, в начало очереди, только слушаем
+		// a session tap, at the head of the queue, listen only
 		tap := tapCreate(1, 0, 1, mask, purego.NewCallback(l.handle), 0)
 		if tap == 0 {
 			ready <- errors.New(i18n.T("нет доступа к клавиатуре (Accessibility)", "no keyboard access (Accessibility)"))
@@ -138,14 +138,14 @@ func (l *Listener) Start() error {
 
 func (l *Listener) handle(_ uintptr, typ uint32, event, _ uintptr) uintptr {
 	if typ == typeTimeout || typ == typeUserInput {
-		// Пока перехват был выключен, клавиши могли отпустить.
+		// The keys may have been released while the tap was off.
 		l.mu.Lock()
 		l.cancelHeld()
 		l.mu.Unlock()
 		tapEnable(l.tap, true)
 		return event
 	}
-	// То, что печатаем сами, не должно считаться нажатой клавишей и отменять запись.
+	// What we type ourselves must not count as a pressed key and cancel the recording.
 	if getField(event, fieldSourcePID) == int64(os.Getpid()) {
 		return event
 	}
@@ -171,7 +171,7 @@ func (l *Listener) handle(_ uintptr, typ uint32, event, _ uintptr) uintptr {
 	if typ == typeKeyDown && !slices.Contains(l.codes, code) {
 		l.inputs.Add(1)
 	}
-	// Флаги несут состояние всех модификаторов: пропущенное отпускание не залипнет.
+	// The flags carry the state of all modifiers: a missed release does not get stuck.
 	if typ == typeFlagsChanged {
 		flags := getFlags(event)
 		for c, m := range modifierFlags {
@@ -186,7 +186,7 @@ func (l *Listener) handle(_ uintptr, typ uint32, event, _ uintptr) uintptr {
 	case l.capture:
 		l.collect(code, down, known)
 	case slices.Contains(l.codes, code) && typ == typeKeyDown && getField(event, fieldAutorepeat) != 0:
-		// Автоповтор зажатой F-клавиши не начинает запись заново после отмены.
+		// Auto-repeat of a held F key does not start the recording again after a cancel.
 	case slices.Contains(l.codes, code):
 		all := !slices.ContainsFunc(l.codes, func(c uint16) bool { return !l.pressed[c] })
 		if down && all && !l.held && l.hasRoom() {
@@ -203,7 +203,7 @@ func (l *Listener) handle(_ uintptr, typ uint32, event, _ uintptr) uintptr {
 	return event
 }
 
-// collect набирает сочетание в режиме назначения.
+// collect gathers the shortcut while choosing keys.
 func (l *Listener) collect(code uint16, down, known bool) {
 	switch {
 	case down && code == keyEscape:
@@ -225,7 +225,7 @@ func (l *Listener) Inputs() uint64 { return l.inputs.Load() }
 // Cancel and Captured: a lost Up or Cancel would leave the recording on. Under l.mu.
 func (l *Listener) hasRoom() bool { return cap(l.Events)-len(l.Events) > 2 }
 
-// send не блокирует: колбэк перехватчика должен отвечать быстро.
+// send does not block: the callback of the event tap must answer quickly.
 func (l *Listener) send(e Event) {
 	select {
 	case l.Events <- e:

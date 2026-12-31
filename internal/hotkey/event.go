@@ -1,17 +1,17 @@
-// Package hotkey следит за клавишей или сочетанием, которое держат во время записи.
+// Package hotkey watches the key or the shortcut that is held during a recording.
 package hotkey
 
 type Kind int
 
 const (
-	Down     Kind = iota // сочетание зажали целиком
-	Up                   // отпустили хотя бы одну его клавишу
-	Cancel               // пока держали, нажали другую: это был шорткат
-	Captured             // режим назначения: пойманное сочетание в Codes
+	Down     Kind = iota // the whole shortcut is held
+	Up                   // at least one of its keys was released
+	Cancel               // another key was pressed meanwhile: it was a different shortcut
+	Captured             // choosing keys: the caught shortcut is in Codes
 )
 
 type Event struct {
 	Kind  Kind
 	Codes []uint16
-	Tap   bool // Up: сочетание не держали, а коротко нажали (только Linux)
+	Tap   bool // Up: the shortcut was tapped, not held (only Linux)
 }

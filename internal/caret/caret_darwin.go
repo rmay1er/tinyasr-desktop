@@ -1,4 +1,4 @@
-// Package caret находит текстовый курсор в активном приложении через Accessibility.
+// Package caret finds the text cursor in the active app through Accessibility.
 package caret
 
 import (
@@ -13,7 +13,7 @@ const (
 	valueCGRect  = 3
 )
 
-// Rect в экранных координатах, начало сверху слева.
+// Rect is in screen coordinates, the origin is at the top left.
 type Rect struct{ X, Y, W, H float64 }
 
 var (
@@ -51,14 +51,14 @@ func load() {
 	purego.RegisterLibFunc(&release, cf, "CFRelease")
 
 	system = systemWide()
-	// Зависшее чужое приложение не должно тормозить запись.
+	// Another app that hangs must not delay the recording.
 	setTimeout(system, 0.2)
 	attrFocused = newString(0, "AXFocusedUIElement", encodingUTF8)
 	attrRange = newString(0, "AXSelectedTextRange", encodingUTF8)
 	attrBoundsFor = newString(0, "AXBoundsForRange", encodingUTF8)
 }
 
-// Find возвращает положение текстового курсора. ok=false, если приложение его не отдаёт.
+// Find returns the position of the text cursor. ok=false if the app does not report it.
 func Find() (r Rect, ok bool) {
 	loadOnce.Do(load)
 	if loadErr != nil {
@@ -77,7 +77,7 @@ func Find() (r Rect, ok bool) {
 		return r, false
 	}
 	defer release(bounds)
-	// Некоторые приложения отвечают пустым прямоугольником.
+	// Some apps answer with an empty rectangle.
 	if !getValue(bounds, valueCGRect, unsafe.Pointer(&r)) || r.H <= 0 {
 		return r, false
 	}

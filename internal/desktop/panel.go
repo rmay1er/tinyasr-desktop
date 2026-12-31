@@ -19,8 +19,8 @@ import (
 
 const (
 	panelW    = 320
-	panelH    = 250 // начальная, дальше окно подгоняется под содержимое
-	lastRunes = 30  // сколько букв последней диктовки показывать
+	panelH    = 250 // initial, then the window fits its content
+	lastRunes = 30  // how many letters of the last dictation to show
 	repoURL   = "https://github.com/rmay1er/tinyasr-desktop"
 )
 
@@ -35,17 +35,17 @@ var (
 	copyIcon  = lineIcon(`<rect x="6.5" y="6.5" width="8.5" height="8.5" rx="2"/><path d="M11.5 4.5v-.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v6A1.5 1.5 0 0 0 4 11.5h.5"/>`)
 )
 
-// githubIcon — mark-github из Octicons (MIT).
+// githubIcon is mark-github from Octicons (MIT).
 var githubIcon = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>`))
 
 func lineIcon(body string) *ui.SVG {
 	return ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">` + body + `</svg>`))
 }
 
-// menuIcon — значок строки меню: волна и под ней «asr».
+// menuIcon is the menu bar icon: a wave with "asr" below it.
 var menuIcon = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="1.5" d="M3 4.5v2M7 2.5v6M11 1v9M15 3v5M19 4.5v2"/><path stroke-width="1.1" d="M7.7 13.62C6.3 11.82 4.5 13.18 4.5 14.75S6.3 17.68 7.7 15.88M7.9 12.5v4.5M12.7 13.04C10.7 11.82 9.1 14.07 11.2 14.75S11.7 17.68 9.7 16.46M14.5 12.5v4.5M14.5 14.53C15.1 12.5 16.5 12.28 17.5 12.95"/></svg>`))
 
-// iconPNG рисует значок. Обычный — шаблон: macOS сама красит его под строку меню.
+// iconPNG draws the icon. The normal one is a template: macOS colors it to match the menu bar.
 func iconPNG(state dictation.State) (data []byte, template bool) {
 	var c color.Color = color.Black
 	switch state {
@@ -55,33 +55,33 @@ func iconPNG(state dictation.State) (data []byte, template bool) {
 		c = color.NRGBA{R: 255, G: 159, B: 10, A: 255}
 	}
 	var b bytes.Buffer
-	_ = png.Encode(&b, menuIcon.Image(44, 36, c)) // в буфер PNG пишется без ошибок
+	_ = png.Encode(&b, menuIcon.Image(44, 36, c)) // writing a PNG into a buffer does not fail
 	return b.Bytes(), state == dictation.Idle
 }
 
-// panel — окно под значком. Сигналы меняются только на главном потоке.
+// panel is the window below the icon. The signals change only on the main thread.
 type panel struct {
 	win *mygo.Window
 
-	message   *ui.Signal[string] // пусто, когда всё в порядке
+	message   *ui.Signal[string] // empty when everything is fine
 	keys      *ui.Signal[[]uint16]
 	capturing *ui.Signal[bool]
 	mode      *ui.Signal[int]
 	lang      *ui.Signal[string]
 	languages languageManager
-	// settingsHeight — высота экрана настроек, такой же делается экран языков.
+	// settingsHeight is the height of the settings screen, the language screen gets the same one.
 	settingsHeight float32
 	last           *ui.Signal[string]
-	trigger        *ui.Signal[string] // Linux: сочетание, назначенное системой
-	paste          *ui.Signal[string] // Linux: чем вставлять
-	glass          *ui.Signal[bool]   // Linux: фон за окном размыт
+	trigger        *ui.Signal[string] // Linux: the shortcut assigned by the system
+	paste          *ui.Signal[string] // Linux: how to insert text
+	glass          *ui.Signal[bool]   // Linux: the background behind the window is blurred
 
-	update   *ui.Signal[string] // версия, которая скачана и ждёт перезапуска
-	note     *ui.Signal[string] // ответ на проверку обновлений вместо версии
+	update   *ui.Signal[string] // the version that is downloaded and waits for a restart
+	note     *ui.Signal[string] // the answer to an update check, shown instead of the version
 	checking bool
-	captured time.Time // когда закончилось назначение клавиши
-	opened   int       // сколько раз открывали панель
-	menuOpen bool      // открыто меню выбора: фокус у него, а не у панели
+	captured time.Time // when choosing a key ended
+	opened   int       // how many times the panel was opened
+	menuOpen bool      // a choice menu is open: it has the focus, not the panel
 }
 
 func newPanel(cfg config.Config) *panel {
@@ -107,7 +107,7 @@ func newPanel(cfg config.Config) *panel {
 	}
 }
 
-// keyCaptured вызывается на главном потоке, когда клавиша назначена или отменена.
+// keyCaptured is called on the main thread when a key was chosen or the choice was cancelled.
 func (p *panel) keyCaptured(codes []uint16) {
 	p.keys.Set(codes)
 	p.capturing.Set(false)
@@ -130,7 +130,7 @@ func (a *app) togglePanel() {
 	p.win = a.newPanelWindow()
 	p.win.OnClosed(func() {
 		p.win = nil
-		// Иначе следующий нажатый модификатор молча стал бы клавишей записи.
+		// Otherwise the next modifier pressed would silently become the record key.
 		if p.capturing.Peek() {
 			p.capturing.Set(false)
 			a.cancelCapture()
@@ -167,15 +167,15 @@ var (
 		s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.RGBA(127, 127, 127, 0.2)), s.TextColor(s.Palette.Text)))
 )
 
-// iconBtn — кнопка из одного значка; name читает VoiceOver.
+// iconBtn is a button with only an icon; VoiceOver reads name.
 func iconBtn(icon *ui.SVG, name string, click func()) {
 	ui.ButtonBase().Label(name).Tooltip(name).Style(iconButton).OnClick(click).Children(func() {
 		ui.Icon(icon).Style(s.Width(16), s.Height(16))
 	})
 }
 
-// choice — выбор из списка. Открывает системное меню: оно стеклянное, как
-// панель, в отличие от выпадающего списка native UI.
+// choice selects from a list. It opens a system menu: that one is made of glass like
+// the panel, unlike the dropdown of native UI.
 func (a *app) choice(name string, value *ui.Signal[string], codes []string, names map[string]string) {
 	p := a.panel
 	click := func() {
@@ -191,7 +191,7 @@ func (a *app) choice(name string, value *ui.Signal[string], codes []string, name
 			})
 		}
 		menu, win := mygo.NewMenu(items), p.win
-		// Popup ждёт закрытия меню, поэтому не из обработчика клика.
+		// Popup waits until the menu closes, so it is not called from the click handler.
 		go mygo.RunOnMain(func() {
 			p.menuOpen = true
 			menu.Popup(win)
@@ -208,7 +208,7 @@ func (a *app) choice(name string, value *ui.Signal[string], codes []string, name
 	})
 }
 
-// langButton показывает выбранный язык и открывает экран языков.
+// langButton shows the chosen language and opens the language screen.
 func (a *app) langButton() {
 	p := a.panel
 	click := func() { p.languages.open.Set(true) }
@@ -218,7 +218,7 @@ func (a *app) langButton() {
 	})
 }
 
-// header — значок, название, состояние и выход.
+// header is the icon, the name, the state and the quit button.
 func (p *panel) header() {
 	ui.Row().Style(row).Children(func() {
 		ui.Column().Style(badge).Children(func() {
@@ -259,7 +259,7 @@ func (a *app) panelView() {
 	ui.Watch(p.lang.Get, func(v, _ string) {
 		a.dictate.Change(func(c *config.Config) { c.Lang = v })
 	})
-	// Esc при назначении клавиши отменяет назначение, а не закрывает панель.
+	// Esc while choosing a key cancels the choice instead of closing the panel.
 	ui.Shortcut(0, ui.KeyEscape, func() {
 		if p.languages.open.Peek() {
 			p.languages.close()
@@ -276,7 +276,7 @@ func (a *app) panelView() {
 		}
 		return s.Of(box, p.background())
 	})).Children(func() {
-		// Оба экрана одной высоты: иначе окно меняет размер и дёргается.
+		// Both screens have the same height, otherwise the window resizes and jumps.
 		ui.Show(p.languages.open, func() {
 			ui.Column().Style(s.Gap(10), s.Height(p.settingsHeight)).Children(a.languageView)
 		}, func() {

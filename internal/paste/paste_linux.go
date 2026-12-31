@@ -1,4 +1,4 @@
-// Package paste вставляет текст в активное поле.
+// Package paste inserts text into the active field.
 package paste
 
 import (
@@ -20,9 +20,9 @@ import (
 	"tinyasr-desktop/internal/portal"
 )
 
-// Способы вставки.
+// Ways to paste.
 const (
-	KeysAuto  = "" // по активному приложению
+	KeysAuto  = "" // depends on the active app
 	KeysPlain = "ctrl-v"
 	KeysShift = "ctrl-shift-v"
 )
@@ -35,7 +35,7 @@ const (
 	keysymShiftV    = 0x0056
 
 	deviceKeyboard = 1
-	keepForever    = 2 // persist_mode: разрешение действует, пока его не отзовут
+	keepForever    = 2 // persist_mode: the permission is valid until it is revoked
 
 	tokenFile = "remote-desktop-token"
 )
@@ -44,22 +44,22 @@ var (
 	mu  sync.Mutex
 	dir string
 
-	// Подменяются в тестах.
+	// Replaced in tests.
 	readClipboard  = systemRead
 	writeClipboard = systemWrite
 	currentApp     = activeApp
 )
 
-// Init задаёт папку, где хранится выданное разрешение.
+// Init sets the folder where the granted permission is stored.
 func Init(dataDir string) { dir = dataDir }
 
-// keyboard — сеанс, в котором можно нажимать клавиши.
+// keyboard is a session in which keys can be pressed.
 type keyboard struct {
 	conn    *portal.Conn
 	session dbus.ObjectPath
 }
 
-// open начинает сеанс. Без сохранённого разрешения система спросит пользователя.
+// open starts a session. Without a stored permission the system asks the user.
 func open(ctx context.Context) (*keyboard, error) {
 	c, err := portal.Open()
 	if err != nil {
@@ -101,7 +101,7 @@ func start(ctx context.Context, c *portal.Conn) (*keyboard, error) {
 	if devices, _ := res["devices"].Value().(uint32); devices&deviceKeyboard == 0 {
 		return nil, portal.ErrDenied
 	}
-	// Токен одноразовый: каждый сеанс выдаёт следующий.
+	// The token is for one use: every session issues the next one.
 	if token, _ := res["restore_token"].Value().(string); token != "" {
 		if err := os.WriteFile(filepath.Join(dir, tokenFile), []byte(token), 0o600); err != nil {
 			return nil, err
@@ -120,8 +120,8 @@ func (k *keyboard) close() {
 	k.conn.Close()
 }
 
-// press нажимает клавиши по порядку и отпускает в обратном. Нажатое
-// отпускается и после ошибки, иначе Ctrl остался бы зажатым.
+// press presses the keys in order and releases them in reverse. Pressed keys are
+// released after an error too, otherwise Ctrl would stay held.
 func (k *keyboard) press(ctx context.Context, keysyms ...int32) (err error) {
 	send := func(sym int32, state uint32) error {
 		return k.conn.Call(ctx, portal.RemoteDesktop+".NotifyKeyboardKeysym", k.session, portal.Options{}, sym, state)
@@ -139,7 +139,7 @@ func (k *keyboard) press(ctx context.Context, keysyms ...int32) (err error) {
 	return err
 }
 
-// Prepare заранее просит разрешение, чтобы вопрос не появился во время вставки.
+// Prepare asks for the permission in advance, so that the dialog does not appear while pasting.
 func Prepare(ctx context.Context) error {
 	mu.Lock()
 	defer mu.Unlock()
@@ -154,7 +154,7 @@ func Prepare(ctx context.Context) error {
 	return nil
 }
 
-// combo — клавиши вставки для активного приложения.
+// combo returns the paste keys for the active app.
 func combo(keys string) []int32 {
 	if keys == KeysShift || keys != KeysPlain && isTerminal(currentApp()) {
 		return []int32{keysymControl, keysymShift, keysymShiftV}
@@ -162,8 +162,8 @@ func combo(keys string) []int32 {
 	return []int32{keysymControl, keysymV}
 }
 
-// Text вставляет text и восстанавливает прежний текст буфера.
-// Если вставить не вышло, text остаётся в буфере, чтобы не потеряться.
+// Text pastes text and restores the previous text of the clipboard.
+// If pasting fails, text stays in the clipboard, so that it is not lost.
 func Text(text, keys string) error {
 	mu.Lock()
 	defer mu.Unlock()
@@ -174,7 +174,7 @@ func Text(text, keys string) error {
 	if err := writeClipboard(text); err != nil {
 		return err
 	}
-	// Сеанс короткий: пока он открыт, система показывает значок управления.
+	// The session is short: while it is open, the system shows a remote control icon.
 	k, err := open(ctx)
 	if err != nil {
 		return err
@@ -187,7 +187,7 @@ func Text(text, keys string) error {
 }
 
 func restore(old string) error {
-	// Даём приложению прочитать буфер до восстановления.
+	// Give the app time to read the clipboard before it is restored.
 	time.Sleep(500 * time.Millisecond)
 	if old == "" {
 		return nil
@@ -195,14 +195,14 @@ func restore(old string) error {
 	return writeClipboard(old)
 }
 
-// settle — столько приложению нужно, чтобы забрать кусок из буфера до следующего.
+// settle is how long an app needs to take a piece from the clipboard before the next one.
 const settle = 120 * time.Millisecond
 
-// ErrMoved — во время набора перешли в другое приложение.
+// ErrMoved means that another app became active while typing.
 var ErrMoved = errors.New("the active app changed")
 
-// Editor правит уже вставленный текст: стирает хвост и вставляет новый. Печатать
-// по буквам нельзя: GNOME знает только буквы текущей раскладки.
+// Editor corrects text that is already inserted: erases the tail and pastes a new one.
+// Typing letter by letter is impossible: GNOME knows only the letters of the current layout.
 type Editor struct {
 	k     *keyboard
 	combo []int32
@@ -211,7 +211,7 @@ type Editor struct {
 	typed []rune
 }
 
-// Edit начинает набор в активном поле. Закончить его надо вызовом Close.
+// Edit starts typing into the active field. It must be ended with Close.
 func Edit(keys string) (*Editor, error) {
 	mu.Lock()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
@@ -224,7 +224,7 @@ func Edit(keys string) (*Editor, error) {
 	return &Editor{k: k, combo: combo(keys), old: readClipboard(), app: currentApp()}, nil
 }
 
-// Set приводит вставленное к виду text.
+// Set turns what was inserted into text.
 func (e *Editor) Set(text string) error {
 	next := []rune(text)
 	same := 0
@@ -234,7 +234,7 @@ func (e *Editor) Set(text string) error {
 	if same == len(e.typed) && same == len(next) {
 		return nil
 	}
-	// Иначе стёрли бы чужой текст.
+	// Otherwise we would erase text that is not ours.
 	if currentApp() != e.app {
 		return ErrMoved
 	}
@@ -260,7 +260,7 @@ func (e *Editor) Set(text string) error {
 	return nil
 }
 
-// Close заканчивает набор и возвращает прежний текст буфера.
+// Close ends typing and restores the previous text of the clipboard.
 func (e *Editor) Close() error {
 	defer mu.Unlock()
 	e.k.close()
@@ -270,8 +270,8 @@ func (e *Editor) Close() error {
 	return restore(e.old)
 }
 
-// useWlClipboard: KDE не отдаёт буфер окнам без фокуса, но пускает wl-clipboard.
-// В GNOME наоборот: wl-copy ненадолго забирает фокус, а XWayland работает.
+// useWlClipboard: KDE does not give the clipboard to windows without focus, but allows wl-clipboard.
+// GNOME is the other way round: wl-copy takes the focus for a moment, while XWayland works.
 func useWlClipboard() bool {
 	if os.Getenv("WAYLAND_DISPLAY") == "" || strings.Contains(os.Getenv("XDG_CURRENT_DESKTOP"), "GNOME") {
 		return false
@@ -299,6 +299,6 @@ func systemWrite(text string) error {
 		cmd.Stdin = bytes.NewReader([]byte(text))
 		return cmd.Run()
 	}
-	// Пометка для менеджеров буфера: диктовке не место в их истории.
+	// A mark for clipboard managers: dictation does not belong in their history.
 	return mygo.Clipboard.Write(transfer.TextData(text), mygo.ClipboardOptions{Concealed: true})
 }

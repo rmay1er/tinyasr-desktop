@@ -10,12 +10,12 @@ const (
 	audioInputs = "any format ffmpeg can read (ffmpeg must be installed)."
 )
 
-// platformCommands — команды, которые есть только в этой системе.
+// platformCommands are the commands that only this system has.
 var platformCommands = map[string]func(args []string, stdout io.Writer) error{"gnome-extension": extensionCommand}
 
 const platformHelp = "  gnome-extension   Add a button to the GNOME top bar\n"
 
-// convert превращает path в WAV.
+// convert turns path into WAV.
 func convert(path, out string) error {
 	ffmpeg := findFFmpeg()
 	if ffmpeg == "" {

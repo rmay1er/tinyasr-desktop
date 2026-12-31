@@ -10,17 +10,17 @@ import (
 )
 
 const (
-	// Command — имя команды.
+	// Command is the name of the command.
 	Command = "tinyasr"
-	// Так кончается путь бинарника внутри приложения, где бы оно ни лежало.
+	// The path of the binary inside the app ends like this wherever the app is.
 	bundleBinary = ".app/Contents/MacOS/TinyASR Desktop"
 )
 
-// Link создаёт или обновляет команду tinyasr — ссылку на бинарник приложения.
+// Link creates or updates the tinyasr command, a link to the binary of the app.
 func Link() {
 	exe, err := os.Executable()
 	if err != nil || !strings.HasSuffix(exe, bundleBinary) {
-		return // запуск не из .app: go run и тесты команду не трогают
+		return // not started from a .app: go run and tests leave the command alone
 	}
 	dirs := []string{"/opt/homebrew/bin", "/usr/local/bin"}
 	if home, err := os.UserHomeDir(); err == nil {
@@ -30,11 +30,11 @@ func Link() {
 		}
 	}
 	if err := installLink(exe, dirs); err != nil {
-		log.Print("команда tinyasr не создана: ", err)
+		log.Print("the tinyasr command was not created: ", err)
 	}
 }
 
-// installLink ставит ссылку в первую папку, куда можно писать. Чужой tinyasr не трогает.
+// installLink puts the link into the first writable folder. It leaves a foreign tinyasr alone.
 func installLink(exe string, dirs []string) error {
 	var last error
 	for _, dir := range dirs {
@@ -44,12 +44,12 @@ func installLink(exe string, dirs []string) error {
 		case err == nil && target == exe:
 			return nil
 		case err == nil && strings.HasSuffix(target, bundleBinary):
-			// Наша ссылка, но приложение переехало.
+			// Our link, but the app has moved.
 			if err := os.Remove(path); err != nil {
 				return err
 			}
 		case !errors.Is(err, fs.ErrNotExist):
-			return errors.New(path + " уже занят другой программой")
+			return errors.New(path + " is already taken by another program")
 		}
 		if last = os.Symlink(exe, path); last == nil {
 			return nil

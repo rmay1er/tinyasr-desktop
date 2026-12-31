@@ -1,4 +1,4 @@
-// Package paste вставляет текст в активное поле: через ⌘V или набором.
+// Package paste inserts text into the active field: with ⌘V or by typing.
 package paste
 
 import (
@@ -16,7 +16,7 @@ const (
 	flagCommand  = 0x100000
 )
 
-// Событие клавиатуры несёт ограниченное число символов UTF-16.
+// A keyboard event carries a limited number of UTF-16 units.
 const maxUnits = 20
 
 var (
@@ -47,7 +47,7 @@ func load() {
 	purego.RegisterLibFunc(&release, cf, "CFRelease")
 }
 
-// Type печатает text в активное поле, не трогая буфер обмена.
+// Type types text into the active field without touching the clipboard.
 func Type(text string) error {
 	loadOnce.Do(load)
 	if loadErr != nil {
@@ -56,13 +56,13 @@ func Type(text string) error {
 	units := utf16.Encode([]rune(text))
 	for len(units) > 0 {
 		n := min(len(units), maxUnits)
-		// Не разрываем суррогатную пару.
+		// Do not split a surrogate pair.
 		if n < len(units) && utf16.IsSurrogate(rune(units[n-1])) && units[n-1] < 0xDC00 {
 			n--
 		}
 		for _, down := range []bool{true, false} {
 			ev := createKey(0, 0, down)
-			// Без модификаторов: клавиша записи в этот момент зажата.
+			// No modifiers: the record key is held at this moment.
 			setFlags(ev, 0)
 			setString(ev, n, &units[0])
 			post(0, ev)
@@ -74,7 +74,7 @@ func Type(text string) error {
 	return nil
 }
 
-// Erase стирает n символов перед курсором.
+// Erase deletes n characters before the cursor.
 func Erase(n int) error {
 	loadOnce.Do(load)
 	if loadErr != nil {
@@ -83,7 +83,7 @@ func Erase(n int) error {
 	for range n {
 		for _, down := range []bool{true, false} {
 			ev := createKey(0, keyBackspace, down)
-			// Без модификаторов: с зажатым ⌘ стёрлась бы вся строка.
+			// No modifiers: with ⌘ held the whole line would be erased.
 			setFlags(ev, 0)
 			post(0, ev)
 			release(ev)
@@ -93,8 +93,8 @@ func Erase(n int) error {
 	return nil
 }
 
-// Text вставляет text и восстанавливает прежний текст буфера.
-// Нетекстовое содержимое буфера (картинки, файлы) не восстанавливается.
+// Text pastes text and restores the previous text of the clipboard.
+// Other clipboard content (images, files) is not restored.
 func Text(text string) error {
 	loadOnce.Do(load)
 	if loadErr != nil {
@@ -109,7 +109,7 @@ func Text(text string) error {
 		release(ev)
 	}
 	if old != "" {
-		// Даём приложению прочитать буфер до восстановления.
+		// Give the app time to read the clipboard before it is restored.
 		time.Sleep(500 * time.Millisecond)
 		mygo.Clipboard.WriteText(old)
 	}

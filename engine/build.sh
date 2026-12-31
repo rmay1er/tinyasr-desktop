@@ -1,12 +1,12 @@
 #!/bin/sh
-# Собирает tasr-bin и кладёт его вместе с моделями в ресурсы приложения.
-# Запускать перед mygo build.
+# Builds tasr-bin and puts it with the models into the app resources.
+# Run before mygo build.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64)
     TARGET=darwin-arm64 LIBS=
-    # Та же минимальная macOS, что у приложения: иначе движок соберётся под текущую.
+    # The same minimum macOS as the app, otherwise the engine targets the current one.
     export MACOSX_DEPLOYMENT_TARGET=13.0 ;;
   Linux-x86_64) TARGET=linux-amd64 LIBS="-lpthread -lm -ldl" ;;
   Linux-aarch64) TARGET=linux-arm64 LIBS="-lpthread -lm -ldl" ;;
@@ -24,12 +24,12 @@ if [ ! -d "$SRC" ]; then
 fi
 cargo build --release --features c-api --manifest-path "$SRC/Cargo.toml"
 
-# Где-то есть только sha256sum, где-то только shasum.
+# Some systems have only sha256sum, others only shasum.
 sha256() {
   if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi < "$1" | cut -d' ' -f1
 }
 
-# model ИМЯ СУММА: сумма распакованного файла. Уже скачанный тоже сверяем.
+# model NAME SUM: the sum of the unpacked file. Files already downloaded are checked too.
 model() {
   file="$DEST/models/$1"
   [ -f "$file" ] && [ "$(sha256 "$file")" = "$2" ] && return

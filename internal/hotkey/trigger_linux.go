@@ -6,7 +6,7 @@ import (
 	"tinyasr-desktop/internal/i18n"
 )
 
-// TriggerLabel убирает лишнее из ответа GNOME вида «Press <Control><Alt>space».
+// TriggerLabel cleans up an answer of GNOME such as "Press <Control><Alt>space".
 func TriggerLabel(trigger string) string {
 	if i := strings.IndexByte(trigger, '<'); i >= 0 {
 		trigger = trigger[i:]
