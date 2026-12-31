@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="icon.png" width="128" alt="Іконка TinyASR Desktop">
+<img src="../icon.png" width="128" alt="Іконка TinyASR Desktop">
 
 # TinyASR Desktop
 
@@ -10,18 +10,18 @@
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-000000?logo=apple)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-only-555555)
 ![Go](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)
-[![Ліцензія: GPL v3](https://img.shields.io/badge/License-GPLv3-blue)](LICENSE)
+[![Ліцензія: GPL v3](https://img.shields.io/badge/License-GPLv3-blue)](../LICENSE)
 
-[English](README.md) · [Русский](README.ru.md) · **Українська**
+[English](../README.md) · [Русский](README.ru.md) · **Українська**
 
-<img src="docs/hero.jpg" width="100%" alt="TinyASR Desktop на MacBook">
+<img src="hero.jpg" width="100%" alt="TinyASR Desktop на MacBook">
 
 </div>
 
 Неофіційний десктопний застосунок для [TinyASR](https://github.com/dkaraush/tinyasr).
 Мовлення розпізнається на твоєму Mac: аудіо нікуди не надсилається, обліковий запис не потрібен.
 
-<p align="center"><img src="docs/demo.gif" width="736" alt="Диктування в TextEdit через TinyASR Desktop"></p>
+<p align="center"><img src="demo.gif" width="736" alt="Диктування в TextEdit через TinyASR Desktop"></p>
 
 ## Можливості
 
@@ -146,16 +146,16 @@ mygo build          # build/darwin-arm64/TinyASR Desktop.app
 ```
 
 У Linux потрібні Go, Rust, `git` та компілятор C; результат лежить у `build/linux-amd64/`.
-Тести: `go test ./...`, а `./e2e/run.sh` перевіряє весь застосунок в окремому невидимому сеансі GNOME.
+Тести: `go test ./...`, а `./linux/e2e/run.sh` перевіряє весь застосунок в окремому невидимому сеансі GNOME.
 
 Без `-sign` застосунок підписується ad hoc, і macOS після кожної перезбірки знову просить дозволи.
 Якщо публікуєш форк, заміни `updates` у `mygo.json` на свій репозиторій і ключ.
 
 ## Ліцензія
 
-[GPL-3.0](LICENSE) © 2026 Ruslan
+[GPL-3.0](../LICENSE) © 2026 Ruslan
 
 <sub>Створено на <a href="https://github.com/egoist/mygo">MyGo</a> ·
 розпізнавання мовлення: <a href="https://github.com/dkaraush/tinyasr">TinyASR</a> ·
 визначення голосу: <a href="https://github.com/snakers4/silero-vad">Silero VAD</a> ·
-<a href="THIRD_PARTY_LICENSES">ліцензії сторонніх бібліотек</a></sub>
+<a href="../THIRD_PARTY_LICENSES">ліцензії сторонніх бібліотек</a></sub>

@@ -13,7 +13,7 @@
 ![Go](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue)](LICENSE)
 
-**English** · [Русский](README.ru.md) · [Українська](README.uk.md)
+**English** · [Русский](docs/README.ru.md) · [Українська](docs/README.uk.md)
 
 <img src="docs/hero.jpg" width="100%" alt="TinyASR Desktop on a MacBook">
 
@@ -168,7 +168,7 @@ mygo build          # builds for the current platform
 ```
 
 On x86-64 Linux, find the installer, DEB, RPM and archive in `build/linux-amd64/`. On Apple Silicon, the app is in `build/darwin-arm64/`.
-Tests: `go test ./...`, and `./e2e/run.sh` for the whole app in a separate headless GNOME session.
+Tests: `go test ./...`, and `./linux/e2e/run.sh` for the whole app in a separate headless GNOME session.
 
 To test an actual Arabic pack download and recognition engine startup in a temporary directory, run `TINYASR_TEST_DOWNLOAD=1 go test -run TestOfficialPack .` after building the engine.
 

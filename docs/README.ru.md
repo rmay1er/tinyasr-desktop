@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="icon.png" width="128" alt="Иконка TinyASR Desktop">
+<img src="../icon.png" width="128" alt="Иконка TinyASR Desktop">
 
 # TinyASR Desktop
 
@@ -10,18 +10,18 @@
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-000000?logo=apple)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-only-555555)
 ![Go](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)
-[![Лицензия: GPL v3](https://img.shields.io/badge/License-GPLv3-blue)](LICENSE)
+[![Лицензия: GPL v3](https://img.shields.io/badge/License-GPLv3-blue)](../LICENSE)
 
-[English](README.md) · **Русский** · [Українська](README.uk.md)
+[English](../README.md) · **Русский** · [Українська](README.uk.md)
 
-<img src="docs/hero.jpg" width="100%" alt="TinyASR Desktop на MacBook">
+<img src="hero.jpg" width="100%" alt="TinyASR Desktop на MacBook">
 
 </div>
 
 Неофициальное десктопное приложение для [TinyASR](https://github.com/dkaraush/tinyasr).
 Речь распознаётся на твоём Mac: аудио никуда не отправляется, аккаунт не нужен.
 
-<p align="center"><img src="docs/demo.gif" width="736" alt="Диктовка в TextEdit через TinyASR Desktop"></p>
+<p align="center"><img src="demo.gif" width="736" alt="Диктовка в TextEdit через TinyASR Desktop"></p>
 
 ## Возможности
 
@@ -146,16 +146,16 @@ mygo build          # build/darwin-arm64/TinyASR Desktop.app
 ```
 
 В Linux нужны Go, Rust, `git` и компилятор C; результат лежит в `build/linux-amd64/`.
-Тесты: `go test ./...`, а `./e2e/run.sh` проверяет приложение целиком в отдельном невидимом сеансе GNOME.
+Тесты: `go test ./...`, а `./linux/e2e/run.sh` проверяет приложение целиком в отдельном невидимом сеансе GNOME.
 
 Без `-sign` подпись ad hoc, и macOS спрашивает разрешения заново после каждой сборки.
 Если публикуешь форк, замени `updates` в `mygo.json` на свой репозиторий и ключ.
 
 ## Лицензия
 
-[GPL-3.0](LICENSE) © 2026 Ruslan
+[GPL-3.0](../LICENSE) © 2026 Ruslan
 
 <sub>Сделано на <a href="https://github.com/egoist/mygo">MyGo</a> ·
 распознавание — <a href="https://github.com/dkaraush/tinyasr">TinyASR</a> ·
 определение речи — <a href="https://github.com/snakers4/silero-vad">Silero VAD</a> ·
-<a href="THIRD_PARTY_LICENSES">сторонние лицензии</a></sub>
+<a href="../THIRD_PARTY_LICENSES">сторонние лицензии</a></sub>

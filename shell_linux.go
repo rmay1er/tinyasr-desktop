@@ -17,7 +17,7 @@ import (
 // Дополнение для GNOME Shell: щелчок по верхней строке открывает панель, а под
 // ней размывается фон. Без него всё работает, но через меню значка и без размытия.
 
-//go:embed gnome-extension
+//go:embed linux/gnome-extension
 var extensionFiles embed.FS
 
 const (
@@ -167,7 +167,7 @@ func extensionDir() (string, error) {
 }
 
 func writeExtension(dir string) error {
-	files, err := fs.Sub(extensionFiles, "gnome-extension")
+	files, err := fs.Sub(extensionFiles, "linux/gnome-extension")
 	if err != nil {
 		return err
 	}

@@ -6,7 +6,7 @@ the desktop you are using is not touched. Holds the record keys, plays a speech
 sample into the microphone and checks that the text lands in a text editor.
 
     ./engine/build.sh && mygo build -platform linux/amd64
-    python3 e2e/gnome.py [--keep DIR] [--extension | --words | --hold]
+    python3 linux/e2e/gnome.py [--keep DIR] [--extension | --words | --hold]
 
 DIR gets the logs and screenshots. --extension tests the top bar button of the
 GNOME extension instead of dictation, --words the "by word" mode with
@@ -17,7 +17,7 @@ pipewire, wireplumber, python3-gi and gir1.2-vte-2.91. Uses about 1 GB of memory
 """
 import os, platform, shutil, signal, subprocess, sys, tempfile, time
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ARCH = {"x86_64": "amd64", "aarch64": "arm64"}[platform.machine()]
 APP = os.path.join(ROOT, "build", "linux-" + ARCH, "tinyasr-desktop")
 SPEECH = os.path.join(ROOT, "testdata", "jfk.wav")
@@ -445,7 +445,7 @@ def inside():
 
     # A terminal pastes on other keys. cat writes what it gets into a file.
     got = os.path.join(out, "terminal.txt")
-    spawn("terminal", sys.executable, os.path.join(ROOT, "e2e", "terminal.py"), "sh", "-c", f"cat > {got}")
+    spawn("terminal", sys.executable, os.path.join(ROOT, "linux", "e2e", "terminal.py"), "sh", "-c", f"cat > {got}")
     wait("the terminal", lambda: "gnome-terminal" in focused().lower())
     time.sleep(1.5)
 
