@@ -22,28 +22,37 @@ const BLUR = 40;
 const PAD = 2 * BLUR; // keeps the blur's own edges out of sight
 
 // Cuts the corners of what the actor draws.
-const RoundedCorners = GObject.registerClass(
+const CORNERS = [Cogl.SnippetHook.FRAGMENT,
+    'uniform vec2 size; uniform float radius;',
+    `vec2 at = abs((cogl_tex_coord_in[0].xy - 0.5) * size) - size * 0.5 + radius;
+     float edge = length(max(at, 0.0)) - radius;
+     cogl_color_out *= clamp(0.5 - edge, 0.0, 1.0);`];
+
+// GNOME 51 replaced Shell.GLSLEffect with snippets in Clutter.ShaderEffect.
+const OldCorners = Shell.GLSLEffect && GObject.registerClass(
 class TinyASRRoundedCorners extends Shell.GLSLEffect {
     vfunc_build_pipeline() {
-        this.add_glsl_snippet(Cogl.SnippetHook.FRAGMENT,
-            'uniform vec2 size; uniform float radius;',
-            `vec2 at = abs((cogl_tex_coord_in[0].xy - 0.5) * size) - size * 0.5 + radius;
-             float edge = length(max(at, 0.0)) - radius;
-             cogl_color_out *= clamp(0.5 - edge, 0.0, 1.0);`, false);
-    }
-
-    setSize(width, height) {
-        this.set_uniform_float(this.get_uniform_location('size'), 2, [width, height]);
-        this.set_uniform_float(this.get_uniform_location('radius'), 1, [RADIUS]);
+        this.add_glsl_snippet(...CORNERS, false);
     }
 });
+
+function newCorners() {
+    return OldCorners ? new OldCorners() : Clutter.ShaderEffect.new_with_snippet(Cogl.Snippet.new(...CORNERS));
+}
+
+function setCorners(effect, width, height) {
+    // The old effect takes the location of a uniform, the new one its name.
+    const uniform = name => OldCorners ? effect.get_uniform_location(name) : name;
+    effect.set_uniform_float(uniform('size'), 2, [width, height]);
+    effect.set_uniform_float(uniform('radius'), 1, [RADIUS]);
+}
 
 // What is behind a window, blurred: live clones of the wallpaper and of the
 // windows under it.
 class Glass {
     constructor(actor) {
         this._actor = actor;
-        this._corners = new RoundedCorners();
+        this._corners = newCorners();
         this._widget = new Clutter.Actor({clip_to_allocation: true});
         this._widget.add_effect(this._corners);
         this._blurred = new Clutter.Actor({clip_to_allocation: true});
@@ -67,7 +76,7 @@ class Glass {
         const buffer = this._actor.meta_window.get_buffer_rect();
         this._widget.set_position(frame.x - buffer.x, frame.y - buffer.y);
         this._widget.set_size(frame.width, frame.height);
-        this._corners.setSize(frame.width, frame.height);
+        setCorners(this._corners, frame.width, frame.height);
         this._blurred.set_position(-PAD, -PAD);
         this._blurred.set_size(frame.width + 2 * PAD, frame.height + 2 * PAD);
         for (const clone of this._clones)
