@@ -141,7 +141,8 @@ tinyasr gnome-extension install
 
 What differs from macOS:
 
-- In "By word" mode, tap the keys to start and tap them again to stop: Wayland would mix the text with keys you hold.
+- Hold the keys while you speak, or tap them once to start and once more to stop.
+- In "By word" mode, a shortcut with several keys can only be tapped: Wayland would mix the text with keys you hold.
   A single key without modifiers, such as F9, can be held as on macOS. Do not move the cursor while the text appears.
 - The wave shows at the bottom of the screen, as apps cannot see where the text cursor is.
 - Terminals get Ctrl+Shift+V, other apps Ctrl+V. If your terminal is not recognized, set **Paste with** in the panel.

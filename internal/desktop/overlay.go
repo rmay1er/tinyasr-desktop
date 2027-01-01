@@ -73,6 +73,9 @@ type overlay struct {
 func newOverlay() *overlay {
 	o := &overlay{view: newWaveView()}
 	o.win = mygo.NewWindow(mygo.WindowOptions{
+		// Without a title it gets the one of the panel, and the GNOME extension
+		// would put it under the icon too.
+		Title:         "TinyASR Desktop Recording",
 		Panel:         true,
 		Hidden:        true,
 		Frameless:     true,

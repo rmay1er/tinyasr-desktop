@@ -17,7 +17,10 @@ func setup(t *testing.T, clip, app string) (*portaltest.Portal, *[]string) {
 	readClipboard = func() string { return clip }
 	writeClipboard = func(s string) error { *written = append(*written, s); return nil }
 	currentApp = func() string { return app }
-	t.Cleanup(func() { readClipboard, writeClipboard, currentApp = systemRead, systemWrite, activeApp })
+	latinLayout = func() bool { return true }
+	t.Cleanup(func() {
+		readClipboard, writeClipboard, currentApp, latinLayout = systemRead, systemWrite, activeApp, systemLatinLayout
+	})
 	return p, written
 }
 
@@ -150,4 +153,20 @@ func TestIsTerminal(t *testing.T) {
 			t.Errorf("isTerminal(%q) = %v", app, got)
 		}
 	}
+}
+
+// When the active app is unknown, the one from the start of the recording counts.
+func TestKeysWithoutAnAnswer(t *testing.T) {
+	p, _ := setup(t, "", "ptyxis")
+	startedIn.Store("ptyxis")
+	t.Cleanup(func() { startedIn.Store("") })
+	currentApp = func() string { return "" }
+	if err := Text("hello", KeysAuto); err != nil {
+		t.Fatal(err)
+	}
+	p.Do(func() {
+		if !slices.Equal(p.Keys, ctrlShiftV) {
+			t.Errorf("keys %v, want %v", p.Keys, ctrlShiftV)
+		}
+	})
 }

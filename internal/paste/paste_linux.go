@@ -8,8 +8,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -33,6 +35,7 @@ const (
 	keysymV         = 0x0076
 	keysymBackspace = 0xff08
 	keysymShiftV    = 0x0056
+	keysymInsert    = 0xff63
 
 	deviceKeyboard = 1
 	keepForever    = 2 // persist_mode: the permission is valid until it is revoked
@@ -48,6 +51,7 @@ var (
 	readClipboard  = systemRead
 	writeClipboard = systemWrite
 	currentApp     = activeApp
+	latinLayout    = systemLatinLayout
 )
 
 // Init sets the folder where the granted permission is stored.
@@ -123,11 +127,20 @@ func (k *keyboard) close() {
 // press presses the keys in order and releases them in reverse. Pressed keys are
 // released after an error too, otherwise Ctrl would stay held.
 func (k *keyboard) press(ctx context.Context, keysyms ...int32) (err error) {
-	send := func(sym int32, state uint32) error {
-		return k.conn.Call(ctx, portal.RemoteDesktop+".NotifyKeyboardKeysym", k.session, portal.Options{}, sym, state)
+	method, keys := ".NotifyKeyboardKeysym", keysyms
+	if slices.ContainsFunc(keysyms, isLetter) && !latinLayout() {
+		// The layout has no V, so the press would be lost. Apps look up
+		// shortcuts by the place of the key then.
+		method, keys = ".NotifyKeyboardKeycode", make([]int32, len(keysyms))
+		for i, sym := range keysyms {
+			keys[i] = keycodes[sym]
+		}
+	}
+	send := func(key int32, state uint32) error {
+		return k.conn.Call(ctx, portal.RemoteDesktop+method, k.session, portal.Options{}, key, state)
 	}
 	var down []int32
-	for _, sym := range keysyms {
+	for _, sym := range keys {
 		if err = send(sym, 1); err != nil {
 			break
 		}
@@ -154,9 +167,25 @@ func Prepare(ctx context.Context) error {
 	return nil
 }
 
+// startedIn is the app that was active when the recording started.
+var startedIn atomic.Value
+
+// Look remembers the active app. It does not wait.
+func Look() {
+	startedIn.Store("")
+	go func() { startedIn.Store(currentApp()) }()
+}
+
 // combo returns the paste keys for the active app.
 func combo(keys string) []int32 {
-	if keys == KeysShift || keys != KeysPlain && isTerminal(currentApp()) {
+	app := currentApp()
+	if app == "" { // no answer in time: a terminal would get Ctrl+V and print ^V
+		app, _ = startedIn.Load().(string)
+	}
+	if keys == KeysShift || keys != KeysPlain && isTerminal(app) {
+		if isVTE(app) && !latinLayout() {
+			return []int32{keysymControl, keysymShift, keysymInsert}
+		}
 		return []int32{keysymControl, keysymShift, keysymShiftV}
 	}
 	return []int32{keysymControl, keysymV}

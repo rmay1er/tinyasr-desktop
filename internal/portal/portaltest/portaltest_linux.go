@@ -105,7 +105,7 @@ func (p *Portal) Serve() {
 		"org.freedesktop.host.portal.Registry": {"Register": p.register},
 		portal.GlobalShortcuts:                 {"CreateSession": p.createSession, "BindShortcuts": p.bindShortcuts},
 		portal.RemoteDesktop: {"CreateSession": p.createSession, "SelectDevices": p.selectDevices,
-			"Start": p.start, "NotifyKeyboardKeysym": p.key},
+			"Start": p.start, "NotifyKeyboardKeysym": p.key, "NotifyKeyboardKeycode": p.key},
 	} {
 		if err := bus.ExportMethodTable(methods, path, iface); err != nil {
 			p.t.Fatal(err)

@@ -6,6 +6,8 @@ import (
 	"tinyasr-desktop/internal/paste"
 )
 
+func prepareInsert() {}
+
 // insert puts the recognized text into the active field.
 func (s *Service) insert(text string, _ time.Time) error { return paste.Text(text) }
 

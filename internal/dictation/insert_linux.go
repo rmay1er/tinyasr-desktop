@@ -15,6 +15,9 @@ import (
 // with Alt held, pasting would become a different shortcut.
 const releaseDelay = 350 * time.Millisecond
 
+// prepareInsert is called when the recording starts.
+func prepareInsert() { paste.Look() }
+
 // insert puts the recognized text into the active field.
 func (s *Service) insert(text string, released time.Time) error {
 	time.Sleep(time.Until(released.Add(releaseDelay)))

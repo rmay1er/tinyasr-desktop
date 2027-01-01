@@ -8,14 +8,14 @@ sample into the microphone and checks that the text lands in a text editor.
     ./engine/build.sh && mygo build -platform linux/amd64
     python3 linux/e2e/gnome.py [--keep DIR] [--extension | --words | --hold]
 
-DIR gets the logs and screenshots. --extension tests the top bar button of the
-GNOME extension instead of dictation, --words the "by word" mode with
+DIR gets the logs and screenshots. --extension does the same with the GNOME
+extension installed and then tests its top bar button, --words the "by word" mode with
 taps, --hold the same mode with a single key held down.
 
 Needs gnome-shell, xdg-desktop-portal-gnome, gnome-text-editor, wl-clipboard,
 pipewire, wireplumber, python3-gi and gir1.2-vte-2.91. Uses about 1 GB of memory.
 """
-import os, platform, shutil, signal, subprocess, sys, tempfile, time
+import json, os, platform, shutil, signal, subprocess, sys, tempfile, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ARCH = {"x86_64": "amd64", "aarch64": "arm64"}[platform.machine()]
@@ -226,11 +226,8 @@ def inside():
         frame = ("(w => { const r = w.meta_window.get_frame_rect(); return [r.x, r.y, r.width, r.height]; })"
                  "(global.get_window_actors().find(a => a.meta_window.get_title() === 'TinyASR Desktop'))")
         wait("the button in the top bar", lambda: shell(f"!!{button}") == "true", 10)
-        import json
         x, y = json.loads(shell(f"(() => {{ const [x, y] = {button}.get_transformed_position(); "
                                 f"return [x + {button}.width / 2, y + {button}.height / 2]; }})()"))
-        spawn("editor", "gnome-text-editor", "--new-window")
-        wait("the editor", lambda: "text" in focused().lower())
         mouse(x, y)
         wait("the panel", panel_shown, 5)
         time.sleep(1)
@@ -240,26 +237,29 @@ def inside():
         if not (left <= x <= left + width and 0 < top - 32 < 20):
             fail("the panel is not under its button")
         step("one click opens the panel under the button")
-        mouse(left + 162, top + 127)  # Manage
-        wait("the language manager", lambda: json.loads(shell(frame))[3] > height + 30, 5)
+        def setting(name):
+            return json.load(open(config + "/config.json")).get(name)
+        mouse(left + 265, top + 127)  # the language
+        time.sleep(1)
         shot("languages")
-        mouse(left + 267, top + 76)  # Done
-        wait("the settings panel", lambda: json.loads(shell(frame))[3] == height, 5)
-        step("the language manager opens and returns to settings")
-        mouse(left + width - 50, top + 137)
+        mouse(left + 50, top + 163)  # Ukrainian, the last one installed
+        wait("the language to change", lambda: setting("lang") == "uk", 5)
+        if json.loads(shell(frame))[3] != height:
+            fail("the panel changed its height")
+        mouse(left + 274, top + 30)  # Done
+        time.sleep(1)
+        step("the language screen works")
+        mouse(left + 250, top + 211)  # Paste with
         time.sleep(1)
         shot("menu")
         if not panel_shown():
             fail("the panel closed as its menu opened")
-        mouse(left + 329, top + 218)  # the last language
-        time.sleep(1)
+        mouse(left + 310, top + 292)  # Ctrl+Shift+V
+        wait("the paste keys to change", lambda: setting("paste") == "ctrl-shift-v", 5)
+        time.sleep(0.5)
         if not panel_shown():
             fail("the panel closed after a choice in its menu")
-        lang = json.load(open(config + "/config.json"))["lang"]
-        shot("chosen")
-        if lang != "uk":
-            fail("the language was not changed")
-        step(f"the language menu works: {lang}")
+        step("the menu works")
         mouse(x, y)
         wait("the panel to close", lambda: not panel_shown(), 5)
         mouse(x, y)
@@ -308,10 +308,6 @@ def inside():
     tap(ESC)
     wait("the panel to close on Esc", lambda: "tinyasr" not in focused().lower(), 5)
 
-    if extension:
-        top_bar()
-        step("PASS")
-        return
     spawn("editor", "gnome-text-editor", "--new-window")
     wait("the editor", lambda: "text" in focused().lower().split("|")[0])
     time.sleep(1)
@@ -323,18 +319,33 @@ def inside():
                 return Atspi.Text.get_text(n, 0, Atspi.Text.get_character_count(n))
         return ""
 
-    def dictate(name, landed, release):
+    def dictate(name, landed, release, tapped=False):
         window = focused()
         for c in (META, ALT, SPACE):
             key(c, True)
+        if tapped:
+            time.sleep(0.12)
+            for c in release:
+                key(c, False)
+                time.sleep(0.03)
         time.sleep(0.5)
         play = subprocess.Popen(["paplay", "--device=speaker", SPEECH])
         time.sleep(6)
         shot(name)
         if focused() != window:
             fail(f"the overlay took the focus from {window}: {focused()}")
+        # At the bottom center of the 1280x800 screen.
+        left, top, width, height = json.loads(shell(
+            "(r => [r.x, r.y, r.width, r.height])(global.get_window_actors().find(a => a.visible && "
+            "/tinyasr/i.test(a.meta_window.get_wm_class())).meta_window.get_frame_rect())"))
+        if abs(left + width / 2 - 640) > 2 or top < 650:
+            fail(f"the overlay is not at the bottom center: {(left, top, width, height)}")
         play.wait()
         time.sleep(0.4)
+        if tapped:
+            for c in (META, ALT, SPACE):
+                key(c, True)
+            time.sleep(0.12)
         for c in release:
             key(c, False)
             time.sleep(0.05)
@@ -445,7 +456,7 @@ def inside():
 
     # A terminal pastes on other keys. cat writes what it gets into a file.
     got = os.path.join(out, "terminal.txt")
-    spawn("terminal", sys.executable, os.path.join(ROOT, "linux", "e2e", "terminal.py"), "sh", "-c", f"cat > {got}")
+    spawn("terminal", sys.executable, os.path.join(ROOT, "linux", "e2e", "terminal.py"), "sh", "-c", f"cat >> {got}")
     wait("the terminal", lambda: "gnome-terminal" in focused().lower())
     time.sleep(1.5)
 
@@ -455,6 +466,17 @@ def inside():
 
     # GNOME does not report the release when a modifier goes up first.
     dictate("terminal", in_terminal, (META, ALT, SPACE))
+    # A tap starts the recording, the next one stops it.
+    open(got, "r+").truncate(0)
+    time.sleep(1)
+    dictate("tapped", in_terminal, (SPACE, ALT, META), tapped=True)
+    # A layout without the letter V.
+    layouts = ["gsettings", "set", "org.gnome.desktop.input-sources", "sources"]
+    subprocess.run([*layouts, "[('xkb', 'ara'), ('xkb', 'us')]"], check=True)
+    open(got, "r+").truncate(0)
+    time.sleep(1.5)
+    dictate("arabic", in_terminal, (SPACE, ALT, META))
+    subprocess.run([*layouts, "[('xkb', 'us')]"], check=True)
     # Starting the app again opens the panel; it closes as another window takes the focus.
     spawn("again", APP)
     wait("the panel to open again", lambda: "tinyasr" in focused().lower(), 10)
@@ -463,6 +485,8 @@ def inside():
     shell("global.get_window_actors().map(a => a.meta_window).find(w => /gnome-terminal/i.test(w.get_wm_class())).activate(0)")
     wait("the panel to close", lambda: shell("global.get_window_actors().filter(a => a.visible && /tinyasr/i.test("
          "a.meta_window.get_wm_class()) && a.meta_window.get_frame_rect().height > 100).length") == "0", 5)
+    if extension:
+        top_bar()
     step("PASS")
     for p in reversed(procs):
         p.terminate()

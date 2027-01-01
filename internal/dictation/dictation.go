@@ -123,10 +123,14 @@ func (s *Service) Run() {
 			case e.Kind == hotkey.Down && cur.free:
 				// Stop on release: the rest cannot be typed while the keys are held.
 				cur.free = false
-				cur.typer.pause()
-			case e.Kind == hotkey.Up && cur != nil && e.Tap && cur.typer != nil && !cur.tapped:
+				if cur.typer != nil {
+					cur.typer.pause()
+				}
+			case e.Kind == hotkey.Up && cur != nil && e.Tap && !cur.tapped:
 				cur.free, cur.tapped = true, true
-				cur.typer.start()
+				if cur.typer != nil {
+					cur.typer.start()
+				}
 			case e.Kind == hotkey.Up && cur != nil:
 				s.finish(cur)
 				cur = nil
@@ -167,6 +171,7 @@ func (s *Service) begin() *take {
 		s.fail(err)
 		return nil
 	}
+	prepareInsert()
 	s.view.Status(Recording, "")
 	return &take{session: session, rec: rec, started: time.Now(), mode: mode, typer: typer}
 }

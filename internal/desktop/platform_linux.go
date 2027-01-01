@@ -231,13 +231,13 @@ func (p *panel) background() s.Attr {
 	return s.Of(s.Background(color), s.Radius(16), s.BorderWidth(1), s.BorderColor(s.RGBA(255, 255, 255, 0.16)))
 }
 
-// recordHint tells what to press. With a shortcut the "By word" mode works by tapping.
+// recordHint tells what to press. With a shortcut the "By word" mode works only by tapping.
 func (p *panel) recordHint() string {
 	keys := p.keysLabel()
 	if modeCodes[p.mode.Get()] == config.ModeWords && strings.Contains(keys, "+") {
 		return i18n.T("Нажми ", "Tap ") + keys + i18n.T(" и говори", " and speak")
 	}
-	return i18n.T("Зажми ", "Hold ") + keys + i18n.T(" и говори", " and speak")
+	return i18n.T("Зажми или нажми ", "Hold or tap ") + keys
 }
 
 // keysLabel returns the shortcut as the system calls it.

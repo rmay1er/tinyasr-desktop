@@ -3,6 +3,7 @@ package paste
 import (
 	"context"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,16 +17,22 @@ var terminals = []string{
 	"tilix", "terminology", "warp", "wezterm", "wezterm-gui", "xfce4-terminal", "yakuake",
 }
 
-func isTerminal(app string) bool {
+// Those built on VTE also paste with Ctrl+Shift+Insert, which every layout has. With an
+// Arabic one the place of V gives "{" when Shift is held, and they would get Esc.
+var vte = []string{
+	"blackbox", "console", "gnome-terminal", "gnome-terminal-server", "guake", "kgx", "lxterminal", "mate-terminal",
+	"ptyxis", "terminator", "tilix", "xfce4-terminal",
+}
+
+func isTerminal(app string) bool { return isOneOf(terminals, app) }
+
+func isVTE(app string) bool { return isOneOf(vte, app) }
+
+func isOneOf(names []string, app string) bool {
 	// The name can also be an identifier: org.gnome.Ptyxis.
 	app = strings.ToLower(path.Base(app))
 	short := app[strings.LastIndexByte(app, '.')+1:]
-	for _, t := range terminals {
-		if app == t || short == t {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(names, app) || slices.Contains(names, short)
 }
 
 const (
