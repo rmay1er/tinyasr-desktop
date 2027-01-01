@@ -22,11 +22,6 @@
     "categories": ["Utility", "Accessibility"],
     "webview": false,
     "command": "tinyasr",
-    "depends": {
-      "deb": ["wl-clipboard"],
-      "rpm": ["wl-clipboard"],
-      "arch": ["wl-clipboard"]
-    },
     "formats": ["deb", "rpm"]
   }
 }

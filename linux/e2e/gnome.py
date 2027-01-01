@@ -12,7 +12,7 @@ DIR gets the logs and screenshots. --extension does the same with the GNOME
 extension installed and then tests its top bar button, --words the "by word" mode with
 taps, --hold the same mode with a single key held down.
 
-Needs gnome-shell, xdg-desktop-portal-gnome, gnome-text-editor, wl-clipboard,
+Needs gnome-shell, xdg-desktop-portal-gnome, gnome-text-editor,
 pipewire, wireplumber, python3-gi and gir1.2-vte-2.91. Uses about 1 GB of memory.
 """
 import json, os, platform, shutil, signal, subprocess, sys, tempfile, time
@@ -353,12 +353,23 @@ def inside():
         wait("the text", landed, 20)
         step(f"{name}: pasted {time.time() - released:.1f}s after release")
 
+    # Use the isolated Shell's clipboard so the test also works without wl-clipboard.
     def clipboard():
-        return subprocess.run(["wl-paste", "-n"], capture_output=True, text=True, timeout=5).stdout
+        result = shell("""new Promise(resolve => {
+            const St = imports.gi.St;
+            St.Clipboard.get_default().get_text(St.ClipboardType.CLIPBOARD,
+                (_clipboard, text) => resolve(text));
+        })""")
+        if result is None:
+            fail("cannot read the GNOME clipboard")
+        return json.loads(result)
 
-    # What was in the clipboard comes back, Cyrillic included.
-    subprocess.run(["wl-copy", "было в буфере"], check=True)
-    wait("the editor to have the focus again", lambda: "text" in focused().lower().split("|")[0])
+    shell("""(() => {
+        const St = imports.gi.St;
+        St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, "было в буфере");
+    })()""")
+    wait("the initial clipboard text", lambda: clipboard() == "было в буфере", 5)
+
     def chord(release):
         for c in (META, ALT, SPACE):
             key(c, True)
@@ -371,7 +382,6 @@ def inside():
     if by_word:
         F9, hold = 67, "--hold" in sys.argv
         # A tap starts, the text grows while the speech plays, a tap stops.
-        subprocess.run(["wl-copy", "было в буфере"], check=True)
         wait("the editor to have the focus again", lambda: "text" in focused().lower().split("|")[0])
         if hold:
             key(F9, True)
