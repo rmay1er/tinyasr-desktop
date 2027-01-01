@@ -4,6 +4,7 @@ package paste
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -298,50 +299,43 @@ func (e *Editor) Close() error {
 	return restore(e.old)
 }
 
-// useWlClipboard: KDE does not give the clipboard to windows without focus, but allows wl-clipboard.
-// GNOME is the other way round: wl-copy takes the focus for a moment, while XWayland works.
-func useWlClipboard() bool {
-	if os.Getenv("WAYLAND_DISPLAY") == "" || strings.Contains(strings.ToUpper(os.Getenv("XDG_CURRENT_DESKTOP")), "GNOME") {
-		return false
-	}
-	// A partial installation must not save and restore through different backends.
-	_, copyErr := exec.LookPath("wl-copy")
-	_, pasteErr := exec.LookPath("wl-paste")
-	return copyErr == nil && pasteErr == nil
+// needsWlClipboard: on Wayland only the window with the focus gets the clipboard, and
+// wl-clipboard knows a way around. GNOME is the other way round: wl-copy takes the
+// focus for a moment, while XWayland works.
+func needsWlClipboard() bool {
+	return os.Getenv("WAYLAND_DISPLAY") != "" && !strings.Contains(strings.ToUpper(os.Getenv("XDG_CURRENT_DESKTOP")), "GNOME")
 }
 
 func systemRead() string {
-	return readWithFallback(mygo.Clipboard.ReadText)
-}
-
-func readWithFallback(native func() string) string {
-	if useWlClipboard() {
-		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-		defer cancel()
-		out, err := exec.CommandContext(ctx, "wl-paste", "--no-newline", "--type", "text").Output()
-		if err == nil {
-			return string(out)
-		}
+	if !needsWlClipboard() {
+		return mygo.Clipboard.ReadText()
 	}
-	return native()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	// It also fails when there is no text in the clipboard.
+	out, err := exec.CommandContext(ctx, "wl-paste", "--no-newline", "--type", "text").Output()
+	if err != nil {
+		return ""
+	}
+	return string(out)
 }
 
 func systemWrite(text string) error {
-	return writeWithFallback(text, func(text string) error {
+	if !needsWlClipboard() {
 		// A mark for clipboard managers: dictation does not belong in their history.
 		return mygo.Clipboard.Write(transfer.TextData(text), mygo.ClipboardOptions{Concealed: true})
-	})
-}
-
-func writeWithFallback(text string, native func(string) error) error {
-	if useWlClipboard() {
-		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, "wl-copy", "--type", "text/plain;charset=utf-8")
-		cmd.Stdin = strings.NewReader(text)
-		if err := cmd.Run(); err == nil {
-			return nil
-		}
 	}
-	return native(text)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "wl-copy", "--type", "text/plain;charset=utf-8")
+	cmd.Stdin = strings.NewReader(text)
+	err := cmd.Run()
+	// The built-in clipboard is no way out: it reports success, but the old text stays.
+	if errors.Is(err, exec.ErrNotFound) {
+		return errors.New(i18n.T("установи пакет wl-clipboard: без него текст не вставить", "install the wl-clipboard package: text cannot be inserted without it"))
+	}
+	if err != nil {
+		return fmt.Errorf("wl-copy: %w", err)
+	}
+	return nil
 }
