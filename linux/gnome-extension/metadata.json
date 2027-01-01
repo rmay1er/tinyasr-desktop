@@ -2,6 +2,6 @@
   "uuid": "tinyasr-desktop@rmay1er.github.io",
   "name": "TinyASR Desktop",
   "description": "Opens the TinyASR Desktop panel from the top bar with one click, on blurred glass. Needs the TinyASR Desktop app.",
-  "shell-version": ["48", "49", "50"],
+  "shell-version": ["48", "49", "50", "51"],
   "url": "https://github.com/rmay1er/tinyasr-desktop"
 }
