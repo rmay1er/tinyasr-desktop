@@ -1,64 +1,62 @@
 package paste
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 )
 
-func TestOptionalClipboard(t *testing.T) {
-	const text = "مرحبا\nпривет\n"
+func TestNeedsWlClipboard(t *testing.T) {
 	for _, tc := range []struct {
-		name, desktop, display             string
-		copyTool, pasteTool, fail, helpers bool
+		desktop, display string
+		want             bool
 	}{
-		{"absent", "KDE", "wayland-0", false, false, false, false},
-		{"copy only", "KDE", "wayland-0", true, false, false, false},
-		{"paste only", "KDE", "wayland-0", false, true, false, false},
-		{"GNOME", "ubuntu:GNOME", "wayland-0", true, true, false, false},
-		{"X11", "KDE", "", true, true, false, false},
-		{"Wayland", "KDE", "wayland-0", true, true, false, true},
-		{"broken helpers", "KDE", "wayland-0", true, true, true, true},
+		{"KDE", "wayland-0", true},
+		{"KDE", "", false}, // X11
+		{"ubuntu:GNOME", "wayland-0", false},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
+		t.Setenv("WAYLAND_DISPLAY", tc.display)
+		t.Setenv("XDG_CURRENT_DESKTOP", tc.desktop)
+		if got := needsWlClipboard(); got != tc.want {
+			t.Errorf("%q on %q: %v, want %v", tc.desktop, tc.display, got, tc.want)
+		}
+	}
+}
+
+// Without a working wl-clipboard the write must fail: otherwise the old text would be pasted.
+func TestWlClipboard(t *testing.T) {
+	const text = "مرحبا\nпривет\n"
+	for name, tc := range map[string]struct {
+		copyTool, pasteTool string
+		works               bool
+	}{
+		"missing": {"", "", false},
+		"broken":  {"exit 1", "exit 1", false},
+		"working": {`/bin/cat > "$CLIP_FILE"`, `/bin/cat "$CLIP_FILE"`, true},
+	} {
+		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			t.Setenv("PATH", dir)
-			t.Setenv("WAYLAND_DISPLAY", tc.display)
-			t.Setenv("XDG_CURRENT_DESKTOP", tc.desktop)
+			t.Setenv("WAYLAND_DISPLAY", "wayland-0")
+			t.Setenv("XDG_CURRENT_DESKTOP", "KDE")
 			t.Setenv("CLIP_FILE", filepath.Join(dir, "clipboard"))
-			tool := func(name, script string) {
-				if tc.fail {
-					script = "exit 1"
+			for tool, script := range map[string]string{"wl-copy": tc.copyTool, "wl-paste": tc.pasteTool} {
+				if script == "" {
+					continue
 				}
-				if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+script+"\n"), 0700); err != nil {
+				if err := os.WriteFile(filepath.Join(dir, tool), []byte("#!/bin/sh\n"+script+"\n"), 0700); err != nil {
 					t.Fatal(err)
 				}
 			}
-			if tc.copyTool {
-				tool("wl-copy", `/bin/cat > "$CLIP_FILE"`)
-			}
-			if tc.pasteTool {
-				tool("wl-paste", `/bin/cat "$CLIP_FILE"`)
-			}
-			if useWlClipboard() != tc.helpers {
-				t.Fatal("unexpected clipboard backend")
-			}
-			nativeErr := errors.New("native clipboard unavailable")
-			err := writeWithFallback(text, func(got string) error {
-				if got != text {
-					t.Fatalf("native write %q", got)
-				}
-				return nativeErr
-			})
-			wantNative := !tc.helpers || tc.fail
-			if wantNative && err != nativeErr || !wantNative && err != nil {
+			if err := systemWrite(text); (err == nil) != tc.works {
 				t.Fatalf("write: %v", err)
 			}
-			usedNative := false
-			got := readWithFallback(func() string { usedNative = true; return text })
-			if got != text || usedNative != wantNative {
-				t.Fatalf("read %q, native=%v", got, usedNative)
+			want := ""
+			if tc.works {
+				want = text
+			}
+			if got := systemRead(); got != want {
+				t.Fatalf("read %q, want %q", got, want)
 			}
 		})
 	}

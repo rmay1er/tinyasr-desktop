@@ -115,7 +115,7 @@ Settings and downloaded packs are stored under `$XDG_CONFIG_HOME/tinyasr-desktop
 
 The tested target is **GNOME 48+ on Wayland, x86-64**. KDE Plasma and Linux ARM64 are untested. Install GTK 4.14 or later. The transcription CLI also needs `ffmpeg`.
 
-**Clipboard support** is built in. On GNOME, no extra clipboard tools are needed. On other Wayland desktops that restrict background clipboard access, installing `wl-clipboard` can help. TinyASR uses the optional helpers only when both `wl-copy` and `wl-paste` are available, and falls back to the built-in clipboard if a helper fails.
+On GNOME, no extra clipboard tools are needed. On other Wayland desktops, such as KDE Plasma, install the `wl-clipboard` package: without it the app cannot insert text and tells you so in the panel.
 
 One command installs the latest release, no root needed:
 
